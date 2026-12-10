@@ -11,9 +11,6 @@ To review the formally verified proofs, read the following three folders:
 Reviewing `Statements/` and `Model/` shows that there is a scheme with the properties of the theorems. Reviewing
 `Scheme/` tells you which scheme that is.
 
-The proofs run on another form of the scheme (`Proof/Generic/`); `Proof/Spec/` proves that it is the scheme of
-`Scheme/Spec.lean` under the byte encoding of keys, messages and signatures.
-
 ## Theorems
 
 ### Security and correctness
