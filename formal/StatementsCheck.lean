@@ -47,6 +47,44 @@ info: leanSphincs.multiUserUnforgeabilityAutomatedUsers : ∀ (k : ℕ),
 #check @leanSphincs.multiUserUnforgeabilityAutomatedUsers
 
 /--
+info: leanSphincs.multiUserUnforgeabilityStandardSignMode : leanSphincs.Model.StronglyUnforgeable
+    (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ 10)
+    [({leanSphincs.Model.QueryKind.signTarget}, 340000)]
+    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier} 138 ∧
+  leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ 20)
+      [({leanSphincs.Model.QueryKind.signTarget}, 340000)]
+      {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier} 134 ∧
+    leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ 30)
+        [({leanSphincs.Model.QueryKind.signTarget}, 340000)]
+        {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier}
+        130 ∧
+      leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ 40)
+        [({leanSphincs.Model.QueryKind.signTarget}, 340000)]
+        {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier} 126
+-/
+#guard_msgs (whitespace := lax) in
+#check @leanSphincs.multiUserUnforgeabilityStandardSignMode
+
+/--
+info: leanSphincs.multiUserUnforgeabilityAutomatedSignMode : leanSphincs.Model.StronglyUnforgeable
+    (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ 10)
+    [({leanSphincs.Model.QueryKind.signTarget}, 32610000)]
+    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier} 139 ∧
+  leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ 20)
+      [({leanSphincs.Model.QueryKind.signTarget}, 32610000)]
+      {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier} 136 ∧
+    leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ 30)
+        [({leanSphincs.Model.QueryKind.signTarget}, 32610000)]
+        {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier}
+        133 ∧
+      leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ 40)
+        [({leanSphincs.Model.QueryKind.signTarget}, 32610000)]
+        {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.sign, leanSphincs.Model.QueryKind.verifier} 130
+-/
+#guard_msgs (whitespace := lax) in
+#check @leanSphincs.multiUserUnforgeabilityAutomatedSignMode
+
+/--
 info: leanSphincs.fixedCostsStandardUsers : leanSphincs.Model.CostsAtMost
   (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 565258 829
 -/

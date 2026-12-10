@@ -47,11 +47,31 @@ give `143 − k` bits for up to `2^k` users, in the counting mode `{direct, keyg
 adversary's calls of `π` and `π⁻¹`, and the calls of `π` of key generation (of all users), of the signer (for all
 users) and of the verification of the forgery.
 
-The loss of `k` bits is not tight. A tight bound needs a direct proof for many users, as in the random-oracle
-analysis of [`b-wagn/sphincs-multi-user-fv`](https://github.com/b-wagn/sphincs-multi-user-fv); such a tight bound
-for this repository is work in progress. That analysis limits the signing requests of every user, and its mode
-`{adversary, verifier}` charges neither key generation nor the signer; in our game the signing requests for other
-users are not limited and, in `{direct, verifier}`, not charged.
+The loss of `k` bits is not tight. `multiUserUnforgeabilityStandardSignMode` and
+`multiUserUnforgeabilityAutomatedSignMode` (`Statements/Security.lean`) come from a direct proof for many users
+instead, which follows the random-oracle analysis of
+[`b-wagn/sphincs-multi-user-fv`](https://github.com/b-wagn/sphincs-multi-user-fv) (`Proof/MultiUser/`). They give
+138, 134, 130 and 126 bits (standard) and 139, 136, 133 and 130 bits (automated) for up to `2^10`, `2^20`, `2^30`
+and `2^40` users. Their counting mode is `{direct, sign, verifier}`: `q` counts the adversary's calls of `π` and
+`π⁻¹`, its signing requests for all users (one unit each, not the signer's calls) and the calls of `π` of the
+verification of the forgery. The signing requests have to be charged: the transfer from the random permutation to
+two random oracles (Keccak-256 and SHAKE256) loses `Q² / 2^509` for `Q` calls of `π` and `π⁻¹` in all, including
+those of key generation and of the signer, so the number of signatures must be bounded by the work. As before,
+only the requests for the user of the forgery are limited (340,000 or 32,610,000); the other users sign as often
+as the adversary asks.
+
+In the random-oracle model, for `N` users and `qH` hash calls (the adversary's own and the 812 of verification),
+the forgery probability is at most (`MultiUser.muRomBound`, `Reduction/ForgeryBound.lean`)
+
+    qH · (coverMax + 6 / 2^144 + 2N / 2^256) + N (N − 1) / 2 · (1 / 2^256 + (2 · hashes + 1 + 4 qH) / 2^288),
+
+where `hashes ≤ 2^60 + 2^56` counts the hashes of a key and `coverMax` is the expected largest fraction, over the
+`N` users, of the digests that are covered by the FORS openings of that user's own signatures, at most 340,000 or
+32,610,000 each. The kernel checks an upper bound on `coverMax` for each number of users from a table of moments
+of the FORS cover (`Proof/MultiUser/Parameters/`). The terms `6 / 2^144` (collisions and guesses of 144-bit
+hashes) cap the bits at about 141 even for few users, so for one user the one-user theorems with 143 bits remain
+the stronger ones. For many users the direct proof loses much less than the guessing reduction: at `2^20` users
+134 or 136 bits instead of 123, at `2^40` users 126 or 130 instead of 103.
 
 ## One profile for all users
 
