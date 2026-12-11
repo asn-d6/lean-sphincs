@@ -19,8 +19,9 @@ the work in other modes. Every theorem here has one bound: on `signTarget`, the 
 the user of the forgery. The first two theorems are for one user, in the mode `{direct, verifier}`:
 the adversary's own calls of `π` and `π⁻¹` and the calls of `π` of the final verification are
 charged; key generation and the signer are not. The next two are for up to `2^k` users, with `k` bits
-less, in the mode `{direct, keygen, signer, verifier}`, which also charges key generation and the
-signer. The last two are for up to `2^10`, `2^20`, `2^30` and `2^40` users, in the mode
+less, in the mode `{direct, keygenOthers, signerOthers, verifier}`, which also charges the key
+generation and the signer of the users other than the user of the forgery; with one user this is the
+mode `{direct, verifier}`. The last two are for up to `2^10`, `2^20`, `2^30` and `2^40` users, in the mode
 `{direct, sign, verifier}`, which charges the adversary's own calls, its signing requests (one unit
 each) and the final verification.
 -/
@@ -58,15 +59,17 @@ theorem unforgeabilityAutomatedUsers :
       (Spec.verify_accept_calls .automated) le_rfl
 
 /-- The standard profile has `143 - k` bits of security for up to `2^k` users in the counting mode
-`{direct, keygen, signer, verifier}`: for every number of users from 1 to `2^k`, every adversary and
-every `q ≥ 1`, the probability that the adversary forges for a user to which it made at most 340,000
-signing requests, with at most `q` calls of `π` and `π⁻¹` in all (its own, those of key generation,
-those of the signer and those of the final verification), is at most `q · 2^-(143 - k)`. -/
+`{direct, keygenOthers, signerOthers, verifier}`: for every number of users from 1 to `2^k`, every
+adversary and every `q ≥ 1`, the probability that the adversary forges for a user to which it made
+at most 340,000 signing requests, with at most `q` calls of `π` and `π⁻¹` in all (its own, those of
+the key generation and of the signer of the other users, and those of the final verification), is
+at most `q · 2^-(143 - k)`. The key generation and the signer of the user of the forgery are not
+charged, as in the theorems for one user. -/
 theorem multiUserUnforgeabilityStandardUsers (k : ℕ) :
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 2 ^ k)
       (bounds := [({.signTarget}, 340_000)])
-      (mode := {.direct, .keygen, .signer, .verifier})
+      (mode := {.direct, .keygenOthers, .signerOthers, .verifier})
       (securityBits := 143 - k) :=
   Transfer.stronglyUnforgeable_users _ (by decide)
     (Transfer.SingleUser.stronglyUnforgeable_mono_mode _ (by decide) <|
@@ -76,16 +79,17 @@ theorem multiUserUnforgeabilityStandardUsers (k : ℕ) :
     k _ le_rfl
 
 /-- The automated profile has `143 - k` bits of security for up to `2^k` users in the counting mode
-`{direct, keygen, signer, verifier}`: for every number of users from 1 to `2^k`, every adversary and
-every `q ≥ 1`, the probability that the adversary forges for a user to which it made at most
-32,610,000 signing requests, with at most `q` calls of `π` and `π⁻¹` in all (its own, those of key
-generation, those of the signer and those of the final verification), is at most
-`q · 2^-(143 - k)`. -/
+`{direct, keygenOthers, signerOthers, verifier}`: for every number of users from 1 to `2^k`, every
+adversary and every `q ≥ 1`, the probability that the adversary forges for a user to which it made
+at most 32,610,000 signing requests, with at most `q` calls of `π` and `π⁻¹` in all (its own, those
+of the key generation and of the signer of the other users, and those of the final verification),
+is at most `q · 2^-(143 - k)`. The key generation and the signer of the user of the forgery are not
+charged, as in the theorems for one user. -/
 theorem multiUserUnforgeabilityAutomatedUsers (k : ℕ) :
     StronglyUnforgeable (Spec.scheme .automated)
       (maxUsers := 2 ^ k)
       (bounds := [({.signTarget}, 32_610_000)])
-      (mode := {.direct, .keygen, .signer, .verifier})
+      (mode := {.direct, .keygenOthers, .signerOthers, .verifier})
       (securityBits := 143 - k) :=
   Transfer.stronglyUnforgeable_users _ (by decide)
     (Transfer.SingleUser.stronglyUnforgeable_mono_mode _ (by decide) <|

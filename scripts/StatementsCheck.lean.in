@@ -28,8 +28,8 @@ info: leanSphincs.unforgeabilityAutomatedUsers : leanSphincs.Model.StronglyUnfor
 info: leanSphincs.multiUserUnforgeabilityStandardUsers : ∀ (k : ℕ),
   leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ k)
     [({leanSphincs.Model.QueryKind.signTarget}, @LIMIT_STANDARD@)]
-    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.keygen, leanSphincs.Model.QueryKind.signer,
-      leanSphincs.Model.QueryKind.verifier}
+    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.keygenOthers,
+      leanSphincs.Model.QueryKind.signerOthers, leanSphincs.Model.QueryKind.verifier}
     (@BITS@ - k)
 -/
 #guard_msgs (whitespace := lax) in
@@ -39,8 +39,8 @@ info: leanSphincs.multiUserUnforgeabilityStandardUsers : ∀ (k : ℕ),
 info: leanSphincs.multiUserUnforgeabilityAutomatedUsers : ∀ (k : ℕ),
   leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ k)
     [({leanSphincs.Model.QueryKind.signTarget}, @LIMIT_AUTOMATED@)]
-    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.keygen, leanSphincs.Model.QueryKind.signer,
-      leanSphincs.Model.QueryKind.verifier}
+    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.keygenOthers,
+      leanSphincs.Model.QueryKind.signerOthers, leanSphincs.Model.QueryKind.verifier}
     (@BITS@ - k)
 -/
 #guard_msgs (whitespace := lax) in
@@ -472,7 +472,9 @@ leanSphincs.Model.QueryKind.sign : leanSphincs.Model.QueryKind
 leanSphincs.Model.QueryKind.signTarget : leanSphincs.Model.QueryKind
 leanSphincs.Model.QueryKind.direct : leanSphincs.Model.QueryKind
 leanSphincs.Model.QueryKind.keygen : leanSphincs.Model.QueryKind
+leanSphincs.Model.QueryKind.keygenOthers : leanSphincs.Model.QueryKind
 leanSphincs.Model.QueryKind.signer : leanSphincs.Model.QueryKind
+leanSphincs.Model.QueryKind.signerOthers : leanSphincs.Model.QueryKind
 leanSphincs.Model.QueryKind.verifier : leanSphincs.Model.QueryKind
 -/
 #guard_msgs (whitespace := lax) in
@@ -537,16 +539,18 @@ info: def leanSphincs.Model.countedOracles : {Seed PublicKey SecretKey Message S
         QueryImpl
           (leanSphincs.Model.RandomPermutationOracles + leanSphincs.Model.SigningOracle numUsers Message Signature)
           (StateT
-            ((leanSphincs.Model.SigningOracle numUsers Message Signature).QueryLog × leanSphincs.Model.QueryCounts)
+            ((leanSphincs.Model.SigningOracle numUsers Message Signature).QueryLog ×
+              leanSphincs.Model.QueryCounts × (Fin numUsers → ℕ))
             (OracleComp leanSphincs.Model.RandomPermutationOracles)) :=
 fun {Seed PublicKey SecretKey Message Signature} {numUsers} scheme secretKeys x =>
   match x with
   | Sum.inl t => do
     modify fun state =>
         (state.1,
-          state.2 +
+          state.2.1 +
             leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.direct
-              (leanSphincs.Model.permutationCallCost t))
+              (leanSphincs.Model.permutationCallCost t),
+          state.2.2)
     liftM (OracleSpec.query t)
   | Sum.inr (user, message) => do
     let __x ←
@@ -557,8 +561,9 @@ fun {Seed PublicKey SecretKey Message Signature} {numUsers} scheme secretKeys x 
       | (answer, calls) => do
         modify fun state =>
             (state.1 ++ [⟨(user, message), answer⟩],
-              state.2 + leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.sign 1 +
-                leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.signer calls)
+              state.2.1 + leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.sign 1 +
+                leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.signer calls,
+              state.2.2 + Pi.single user calls)
         pure answer
 -/
 #guard_msgs (whitespace := lax) in
@@ -581,9 +586,9 @@ fun {Seed PublicKey SecretKey Message Signature} [DecidableEq Message] [Decidabl
         leanSphincs.Model.withQueryCost leanSphincs.Model.permutationCallCost (scheme.generateKeys seed)
   have publicKeys : Fin numUsers → PublicKey := fun user => (keys user).1.1
   have secretKeys : Fin numUsers → SecretKey := fun user => (keys user).1.2
-  let __x ← (simulateQ (leanSphincs.Model.countedOracles scheme secretKeys) (adversary publicKeys)).run ([], 0)
+  let __x ← (simulateQ (leanSphincs.Model.countedOracles scheme secretKeys) (adversary publicKeys)).run ([], 0, 0)
   match __x with
-    | ((user, message, signature), log, counts) => do
+    | ((user, message, signature), log, counts, signerCalls) => do
       let __x ←
         leanSphincs.Model.withQueryCost leanSphincs.Model.permutationCallCost
             (scheme.verify (publicKeys user) message signature)
@@ -596,7 +601,11 @@ fun {Seed PublicKey SecretKey Message Signature} [DecidableEq Message] [Decidabl
                       leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.keygen (∑ user, (keys user).2) +
                     leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.signTarget
                       (List.countP (fun entry => decide (entry.fst.1 = user)) log) +
-                  leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.verifier verifierCalls }
+                  leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.verifier verifierCalls +
+                leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.keygenOthers
+                  (∑ other ∈ Finset.univ.erase user, (keys other).2) +
+              leanSphincs.Model.QueryCounts.single leanSphincs.Model.QueryKind.signerOthers
+                (∑ other ∈ Finset.univ.erase user, signerCalls other) }
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.forgeryGame
@@ -663,9 +672,10 @@ fun {Seed PublicKey SecretKey Message Signature} [DecidableEq PublicKey] scheme 
   match __x with
     | ((publicKey, secretKey), keygenCalls) => do
       let __x ←
-        (simulateQ (leanSphincs.Model.countedOracles scheme fun x => secretKey) (adversary publicKey)).run ([], 0)
+        (simulateQ (leanSphincs.Model.countedOracles scheme fun x => secretKey) (adversary publicKey)).run
+            ([], 0, 0)
       match __x with
-        | (candidate, _log, counts) => do
+        | (candidate, _log, counts, _signerCalls) => do
           let __x ←
             leanSphincs.Model.withQueryCost leanSphincs.Model.permutationCallCost (scheme.generateKeys candidate)
           match __x with

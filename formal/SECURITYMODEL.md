@@ -14,7 +14,10 @@ if the signature verifies under that user's public key and the signing oracle ne
 user and message. The game counts the work of a run by kind (`QueryKind`): the signing requests (`sign`), the
 signing requests for the user of the forgery (`signTarget`, written `q_Target`), the adversary's own calls of `π` and `π⁻¹`
 (`direct`), the calls of `π` of key generation (`keygen`), of the signer (`signer`) and of the verification of the
-forgery (`verifier`); `sign`, `keygen` and `signer` are summed over all users.
+forgery (`verifier`); `sign`, `keygen` and `signer` are summed over all users. Two more kinds leave out the user of
+the forgery: `keygenOthers` and `signerOthers` are the calls of `π` of key generation and of the signer for the
+other users only. Like `signTarget`, they are computed at the end of the run, when the user of the forgery is
+known; for this the game keeps the signer's calls for each user. With one user both are 0.
 
 A counting mode is a set of kinds; the work of a run in a mode is the sum of its counts of these kinds.
 `StronglyUnforgeable scheme maxUsers bounds mode k` says: for every number of users from 1 to `maxUsers`, every
@@ -24,9 +27,9 @@ adversary and every `q ≥ 1`, the probability that the adversary wins with work
 them on runs that it loses. The mode `mode` is the one charged to `q`; the pairs in `bounds` are fixed limits. All
 security theorems have `bounds = [({signTarget}, limit)]`, with the signing limit of the profile (340,000 for
 `standard`, 32,610,000 for `automated`): the signing limit applies only to the user of the forgery. Signing requests
-for the other users are not limited, and in a mode that counts neither `sign` nor `signer` they are not charged
-either. The one-user theorems `unforgeabilityStandardUsers` and `unforgeabilityAutomatedUsers` are the case
-`maxUsers = 1`.
+for the other users are not limited, and in a mode that counts none of `sign`, `signer` and `signerOthers` they
+are not charged either. The one-user theorems `unforgeabilityStandardUsers` and `unforgeabilityAutomatedUsers` are
+the case `maxUsers = 1`.
 
 ## Defining bits of security
 
@@ -43,9 +46,20 @@ random permutation oracle (`π` and `π⁻¹`), and also the 829 calls to `π` t
 ## The multi-user theorems
 
 `multiUserUnforgeabilityStandardUsers k` and `multiUserUnforgeabilityAutomatedUsers k` (`Statements/Security.lean`)
-give `143 − k` bits for up to `2^k` users, in the counting mode `{direct, keygen, signer, verifier}`: `q` counts the
-adversary's calls of `π` and `π⁻¹`, and the calls of `π` of key generation (of all users), of the signer (for all
-users) and of the verification of the forgery.
+give `143 − k` bits for up to `2^k` users, in the counting mode `{direct, keygenOthers, signerOthers, verifier}`:
+`q` counts the adversary's calls of `π` and `π⁻¹`, the calls of `π` of key generation and of the signer for the
+users other than the user of the forgery, and the calls of `π` of the verification of the forgery. The key
+generation and the signer of the user of the forgery are free, as in the one-user theorems; with one user the mode
+is their mode `{direct, verifier}`, and `k = 0` gives an equivalent statement. Signatures of the other users are not
+free: an adversary that asks Alice for many signatures and forges for Bob pays the signer's calls for Alice in `q`.
+The counts of the other users are at most the counts of all users, so the same bound holds in the larger mode
+`{direct, keygen, signer, verifier}`, which charges the key generation and the signer of every user
+(`Transfer.stronglyUnforgeable_allUsers_of_others`).
+
+The proof guesses the user of the forgery and plays the one-user game for that user (`Proof/Transfer/Users.lean`).
+The reduction generates the keys of the other users and signs for them itself, so its own calls of `π` are the
+adversary's plus exactly `keygenOthers` and `signerOthers`: its work in `{direct, verifier}` is the adversary's
+work in this mode.
 
 The loss of `k` bits is not tight. `multiUserUnforgeabilityStandardSignMode` and
 `multiUserUnforgeabilityAutomatedSignMode` (`Statements/Security.lean`) come from a direct proof for many users
@@ -93,9 +107,10 @@ bits of security and each reduction does at most `q` work, the sum is at most
 
 This holds if the costs of the simulation, the key generation and signing for the other profile's users, are
 included in the query budget, that is, if the counting mode of the mixed game counts them. Otherwise, a reduction
-does more work than `A`, and these costs incur an additional security loss. For signing, this loss is bounded
-only if the mode counts the signing requests or the signer's calls: otherwise `A` can make any number of signing
-requests for the users of the other profile at no cost, and each of them costs the reduction the signer's calls.
+does more work than `A`, and these costs incur an additional security loss. For signing, this loss is bounded only
+if the mode counts the signing requests or the signer's calls (`sign`, `signer` or `signerOthers`): otherwise `A`
+can make any number of signing requests for the users of the other profile at no cost, and each of them costs the
+reduction the signer's calls.
 
 So it suffices to prove multi-user security for each profile separately, and a generic composition lemma, without
 complicating the underlying security proofs. This is a sketch: the composition lemma is not formalized yet.

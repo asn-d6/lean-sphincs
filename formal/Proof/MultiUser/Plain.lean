@@ -182,13 +182,25 @@ theorem plainUsersGame_eq (scheme : SignatureScheme Seed PK SK M Sig) (n limit :
   rw [plainUsersGame, h, mOfFn_map, bind_map_left]
 
 omit [DecidableEq M] [DecidableEq Sig] in
-/-- The statement's oracles for `n` users are the one-key oracles of `usersScheme`. -/
-theorem countedOracles_eq_usersScheme (scheme : SignatureScheme Seed PK SK M Sig) {n : ℕ}
-    (secretKeys : Fin n → SK) :
-    countedOracles scheme secretKeys =
-      SingleUser.countedOracles (usersScheme scheme n) secretKeys := by
-  funext t
-  rcases t with t | ⟨u, m⟩ <;> rfl
+/-- The run of the statement's oracles for `n` users, without the signer's calls for each user, is
+the run of the one-key oracles of `usersScheme`. -/
+theorem run_countedOracles_usersScheme (scheme : SignatureScheme Seed PK SK M Sig) {n : ℕ}
+    (secretKeys : Fin n → SK) {α : Type}
+    (oa : OracleComp (RandomPermutationOracles + SigningOracle n M Sig) α)
+    (L : QueryLog (SigningOracle n M Sig)) (C : QueryCounts) (S : Fin n → ℕ) :
+    (fun z ↦ (z.1, z.2.1, z.2.2.1)) <$> (simulateQ (countedOracles scheme secretKeys) oa).run
+        (L, C, S) =
+      (simulateQ (SingleUser.countedOracles (usersScheme scheme n) secretKeys) oa).run (L, C) := by
+  induction oa using OracleComp.inductionOn generalizing L C S with
+  | pure a => simp
+  | query_bind t k ih =>
+    rcases t with t | ⟨user, message⟩
+    · rw [usersRun_query_bind_inl, map_bind, countedRun_query_bind_inl]
+      exact bind_congr fun u ↦ ih u _ _ _
+    · rw [usersRun_query_bind_inr, map_bind]
+      refine Eq.trans ?_
+        (countedRun_query_bind_inr (usersScheme scheme n) secretKeys (user, message) k L C).symm
+      exact bind_congr fun r ↦ ih r.1 _ _ _
 
 /-- An event of a pure computation that implies an event of another has at most its probability. -/
 theorem prEvent_pure_le {α β : Type} {a : α} {b : β} {P : α → Prop} {Q : β → Prop}
@@ -213,9 +225,30 @@ theorem prEvent_forgeryGame_le_plain (scheme : SignatureScheme Seed PK SK M Sig)
   rw [forgeryGame_eq_users, simulateQ_map, prEvent_map, usersGame, plainUsersGame_eq, simulateQ_bind,
     simulateQ_bind]
   refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun keys ↦ ?_
-  rw [countedOracles_eq_usersScheme]
+  -- the event does not read the signer's calls for each user: drop them from the state
+  have hdrop :
+      Pr{let r ← simulateQ (permutationImpl σ)
+          ((simulateQ (countedOracles scheme fun u ↦ (keys u).1.2)
+            (adversary fun u ↦ (keys u).1.1)).run ([], 0, 0) >>= usersTail scheme keys)}[
+        r.1.won = true ∧ r.1.counts .direct ≤ q₁ ∧ r.1.counts .sign ≤ q₂ ∧
+          r.1.counts .signTarget ≤ limit] ≤
+      Pr{let r ← simulateQ (permutationImpl σ)
+          (((fun z ↦ (z.1, z.2.1, z.2.2.1)) <$>
+            (simulateQ (countedOracles scheme fun u ↦ (keys u).1.2)
+              (adversary fun u ↦ (keys u).1.1)).run ([], 0, 0)) >>= fun z ↦
+                usersTail scheme keys (z.1, z.2.1, z.2.2, 0))}[
+        r.1.won = true ∧ r.1.counts .direct ≤ q₁ ∧ r.1.counts .sign ≤ q₂ ∧
+          r.1.counts .signTarget ≤ limit] := by
+    rw [bind_map_left, simulateQ_bind, simulateQ_bind]
+    refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun z ↦ ?_
+    simp only [usersTail, simulateQ_bind, simulateQ_pure]
+    refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun v ↦ prEvent_pure_le fun h ↦ ?_
+    simpa [QueryCounts.single] using h
+  refine hdrop.trans ?_
+  rw [run_countedOracles_usersScheme]
   have key := prEvent_countedRun_le_truncate (usersScheme scheme n) (fun u ↦ (keys u).1.2) σ q₁ q₂
-    (usersTail scheme keys) (plainUsersTail scheme limit fun u ↦ (keys u).1)
+    (fun z ↦ usersTail scheme keys (z.1, z.2.1, z.2.2, 0))
+    (plainUsersTail scheme limit fun u ↦ (keys u).1)
     (fun r ↦ r.1.won = true ∧ r.1.counts .direct ≤ q₁ ∧ r.1.counts .sign ≤ q₂ ∧
       r.1.counts .signTarget ≤ limit) (fun b ↦ b = true) ?_ ?_
     (adversary fun u ↦ (keys u).1.1) [] 0
@@ -227,7 +260,7 @@ theorem prEvent_forgeryGame_le_plain (scheme : SignatureScheme Seed PK SK M Sig)
       Set.mem_iUnion, Set.mem_singleton_iff] at hr
     obtain ⟨v, -, rfl⟩ := hr
     intro h
-    exact hC (by simpa only [counts_end_direct, counts_end_sign] using ⟨h.2.1, h.2.2.1⟩)
+    exact hC (by simpa [QueryCounts.single] using And.intro h.2.1 h.2.2.1)
   · intro x L C _ _
     refine prEvent_withQueryCost_bind_le σ _ _ _ _ _ fun v k ↦ ?_
     simp only [simulateQ_pure]
