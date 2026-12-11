@@ -7,8 +7,8 @@ public import Proof.Scheme.Basic
 
 /-! The number of hash outputs that the target-sum code accepts. The counter search succeeds on an
 output whose `v` digits (4 bits each, the first `4 v` bits of the 32-byte output) sum to `T`: the
-coefficient of `z^375` in `(1 + z + ... + z^15)^40`, about `2^148.55` of the `2^160` words (one
-counter in 2,782), at least `2^(4 v - 15)`. The digits of an output determine its hash value, since
+coefficient of `z^375` in `(1 + z + ... + z^15)^40`, about `2^149.02` of the `2^160` words (one
+counter in 2,017), at least `2^(4 v - 15)`. The digits of an output determine its hash value, since
 `8 n ≤ 4 v`. -/
 
 open Finset

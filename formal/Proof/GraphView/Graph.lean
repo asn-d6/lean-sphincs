@@ -48,30 +48,27 @@ bytes of a digest call. -/
 theorem canonicalPayload_ne (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
     (ftsSecret : ForsSecrets) (labels : CanonicalGraphLabels) (position : Position) :
     ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE hashBytes)).length ≠ 2 * hashBytes + 60 := by
-  rw [flatMap_digests_length]
-  have hn := hashBytes_eq
+  rw [flatMap_digests_length, hashBytes_eq]
   have hnc := numChains_eq
   have hkf := Params.forsTrees_ne_five
   cases position with
   | chain lay tree leafIdx chainIdx step =>
       simp only [canonicalGraphSlots, Position.children]
-      split_ifs <;> simp <;> omega
+      split_ifs <;> simp
   | leaf =>
-      simp only [canonicalGraphSlots, Position.children, List.length_map, List.length_ofFn,
-        Fintype.card_fin]
+      simp only [canonicalGraphSlots, Position.children, List.length_map, List.length_ofFn]
       omega
   | node =>
       simp only [canonicalGraphSlots, Position.children]
-      split_ifs <;> simp <;> omega
+      split_ifs <;> simp
   | fleaf =>
       simp only [canonicalGraphSlots, List.length_singleton]
       omega
   | fnode =>
       simp only [canonicalGraphSlots, Position.children]
-      split_ifs <;> simp <;> omega
+      split_ifs <;> simp
   | froots =>
-      simp only [canonicalGraphSlots, Position.children, List.length_map, List.length_ofFn,
-        Fintype.card_fin]
+      simp only [canonicalGraphSlots, Position.children, List.length_map, List.length_ofFn]
       omega
 
 variable (parameter : PublicParameter)

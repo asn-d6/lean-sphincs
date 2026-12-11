@@ -43,43 +43,43 @@
   ]
  },
  "execution_gas_of_each_vector": [
-  89812,
-  89782,
-  89829,
-  89857,
-  89855,
-  89868,
-  89826,
-  89890,
-  89874,
-  89890
+  89760,
+  89850,
+  89830,
+  89742,
+  89871,
+  89792,
+  89860,
+  89848,
+  89952,
+  89993
  ],
  "execution_gas_sample": {
   "signatures": 1000,
-  "least": 89730,
-  "mean": 89904,
-  "largest": 90091
+  "least": 89714,
+  "mean": 89902,
+  "largest": 90133
  },
  "execution_gas_of_invalid_digit_sums": {
   "counters": 65536,
   "of_each_layer": [
    25200,
-   46395,
-   67460
+   46321,
+   67378
   ]
  },
- "verifier_sha256": "25d6bcf99749d91744a10fb0d6dfd30d5e3138aa68b25155bcb668473093cfdf",
- "test_sha256": "492fe6c5c2c774149e2aa588ae9fc637feb3b9291ba949e3bd9ecf7081fbfa0b",
+ "verifier_sha256": "d18ed3dc26bcda58ef9abdf8760fe5b7a6b3480ff28181f501f9e2f89c46e1ae",
+ "test_sha256": "f4abcfc61a53cd42eaa8dcff236558148564554913517c3e6deac234f21777d6",
  "calldata_zero_bytes_of_each_vector": [
-  163,
-  173,
+  159,
   166,
-  156,
-  166,
-  165,
-  165,
+  158,
+  158,
+  154,
+  159,
   163,
-  180,
+  172,
+  166,
   162
  ]
 }
