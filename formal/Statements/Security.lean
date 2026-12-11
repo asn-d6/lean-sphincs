@@ -13,14 +13,14 @@ public import Proof.MultiUser.Main
 # leanSPHINCS: the strong unforgeability (SUF-CMA) theorems
 
 The SUF-CMA game (`Model/SufCma.lean`) with up to `maxUsers` users: the game counts the work of a
-run by kind, a counting mode says which kinds are charged to the adversary, and a list of bounds caps
-the work in other modes. Every theorem here has one bound: on `signTarget`, the signing requests for
-the user of the forgery. The first two theorems are for one user, in the mode `{direct, verifier}`:
-the adversary's own calls of `π` and `π⁻¹` and the calls of `π` of the final verification are
-charged; key generation and the signer are not. The last two are for up to `2^10`, `2^20`, `2^30`
-and `2^40` users, in the mode `{direct, sign, verifier}`, which charges the adversary's own calls,
-its signing requests (one unit each) and the final verification.
--/
+run by kind, a counting mode says which kinds are charged to the adversary, and `maxSignings` caps
+the signing requests for the user of the forgery.
+
+The first two theorems are for one user, in the mode `{direct, verifier}`: the adversary's own calls of `π` and `π⁻¹`
+and the calls of `π` of the final verification are charged; key generation and the signer are not.
+
+The last two are for up to `2^10`, `2^20`, `2^30` and `2^40` users, in the mode `{direct, sign, verifier}`, which
+charges the adversary's own calls, its signing requests (one unit each) and the final verification.  -/
 
 namespace leanSphincs
 
@@ -33,8 +33,8 @@ of the final verification, is at most `q · 2^-143`. -/
 theorem unforgeabilityStandardUsers :
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 1)
-      (bounds := [({.signTarget}, 340_000)])
-      (mode := {.direct, .verifier})
+      (maxSignings := 340_000)
+      (countingMode := {.direct, .verifier})
       (securityBits := 143) :=
   Transfer.stronglyUnforgeable_one _ <|
     stronglyUnforgeable_directVerifier (Spec.stronglyUnforgeable_of_rpm .standard Rpm.standardUsers)
@@ -47,8 +47,8 @@ those of the final verification, is at most `q · 2^-143`. -/
 theorem unforgeabilityAutomatedUsers :
     StronglyUnforgeable (Spec.scheme .automated)
       (maxUsers := 1)
-      (bounds := [({.signTarget}, 32_610_000)])
-      (mode := {.direct, .verifier})
+      (maxSignings := 32_610_000)
+      (countingMode := {.direct, .verifier})
       (securityBits := 143) :=
   Transfer.stronglyUnforgeable_one _ <|
     stronglyUnforgeable_directVerifier (Spec.stronglyUnforgeable_of_rpm .automated Rpm.automatedUsers)
@@ -63,23 +63,23 @@ is at most `q · 2^-bits`. -/
 theorem multiUserUnforgeabilityStandardSignMode :
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 2 ^ 10)
-      (bounds := [({.signTarget}, 340_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 340_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 138) ∧
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 2 ^ 20)
-      (bounds := [({.signTarget}, 340_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 340_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 134) ∧
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 2 ^ 30)
-      (bounds := [({.signTarget}, 340_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 340_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 130) ∧
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 2 ^ 40)
-      (bounds := [({.signTarget}, 340_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 340_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 126) :=
   ⟨MultiUser.stronglyUnforgeable_standard_users10, MultiUser.stronglyUnforgeable_standard_users20,
     MultiUser.stronglyUnforgeable_standard_users30, MultiUser.stronglyUnforgeable_standard_users40⟩
@@ -93,23 +93,23 @@ is at most `q · 2^-bits`. -/
 theorem multiUserUnforgeabilityAutomatedSignMode :
     StronglyUnforgeable (Spec.scheme .automated)
       (maxUsers := 2 ^ 10)
-      (bounds := [({.signTarget}, 32_610_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 32_610_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 139) ∧
     StronglyUnforgeable (Spec.scheme .automated)
       (maxUsers := 2 ^ 20)
-      (bounds := [({.signTarget}, 32_610_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 32_610_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 136) ∧
     StronglyUnforgeable (Spec.scheme .automated)
       (maxUsers := 2 ^ 30)
-      (bounds := [({.signTarget}, 32_610_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 32_610_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 133) ∧
     StronglyUnforgeable (Spec.scheme .automated)
       (maxUsers := 2 ^ 40)
-      (bounds := [({.signTarget}, 32_610_000)])
-      (mode := {.direct, .sign, .verifier})
+      (maxSignings := 32_610_000)
+      (countingMode := {.direct, .sign, .verifier})
       (securityBits := 130) :=
   ⟨MultiUser.stronglyUnforgeable_automated_users10, MultiUser.stronglyUnforgeable_automated_users20,
     MultiUser.stronglyUnforgeable_automated_users30, MultiUser.stronglyUnforgeable_automated_users40⟩
