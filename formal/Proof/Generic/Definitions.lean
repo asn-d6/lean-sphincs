@@ -78,7 +78,7 @@ class Params where
   /-- `T`, the digit sum of a WOTS+C codeword. -/
   targetSum : Nat
   /-- The hash size and the WOTS+C code. -/
-  code : hashBytes = 18 ∧ winternitzBits = 4 ∧ numChains = 36 ∧ targetSum = 340
+  code : hashBytes = 20 ∧ winternitzBits = 4 ∧ numChains = 40 ∧ targetSum = 375
   numLayers_pos : 0 < numLayers
   lowerHeight_ge : 5 ≤ lowerHeight
   /-- The top layer is at least as tall as the others. -/
@@ -120,10 +120,10 @@ abbrev Params.hyper18 (H lay low b k a N : Nat) (hlay : 0 < lay := by decide)
   lowerHeight := low
   subtreeHeight := low * (lay - 1) + b
   signatureLimit := N
-  hashBytes := 18
+  hashBytes := 20
   winternitzBits := 4
-  numChains := 36
-  targetSum := 340
+  numChains := 40
+  targetSum := 375
   code := ⟨rfl, rfl, rfl, rfl⟩
   numLayers_pos := hlay
   lowerHeight_ge := hlow
@@ -417,10 +417,10 @@ def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
 context. -/
 def seedTag : HashInput := [108, 101, 97, 110, 83, 80, 72, 73, 78, 67, 83]
 
-/-- The context of a message: the 40 ASCII bytes of `leanSPHINCS:n18:h5.5.18:k16a10w16v36T340`. -/
+/-- The context of a message: the 40 ASCII bytes of `leanSPHINCS:n20:h5.5.18:k17a10w16v40T375`. -/
 def messageContext : HashInput :=
-  seedTag ++ [58, 110, 49, 56, 58, 104, 53, 46, 53, 46, 49, 56, 58, 107, 49, 54, 97, 49, 48,
-    119, 49, 54, 118, 51, 54, 84, 51, 52, 48]
+  seedTag ++ [58, 110, 50, 48, 58, 104, 53, 46, 53, 46, 49, 56, 58, 107, 49, 55, 97, 49, 48,
+    119, 49, 54, 118, 52, 48, 84, 51, 55, 53]
 
 /-- `M' = 0x00 ‖ 0x28 ‖ ctx ‖ m`, FIPS 205's framing of the message under the context:
 2 + 40 + 36 = 78 bytes. -/
@@ -806,13 +806,13 @@ def deriveSecrets {m : Type → Type} [HasQuery ShakeCallSpec m] (read : ShakeRe
     (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m ShakeOutput :=
   HasQuery.query (spec := ShakeCallSpec) (m := m) (keygenHashInput parameter domain seed, read)
 
-/-- `T`, in the place of `P` in the key derivation: the 11 bytes of `leanSPHINCS`, six zero bytes,
+/-- `T`, in the place of `P` in the key derivation: the 11 bytes of `leanSPHINCS`, eight zero bytes,
 then the byte `b = keptHeight topLayer` (10 or 18). From one seed, keys that keep different subtrees
 derive different `P`, `SK.prf` and secrets. -/
 def keyTag : PublicParameter :=
-  BitVec.ofNat publicParameterBits (0x53434e494850536e61656c + 2 ^ 136 * keptHeight topLayer)
+  BitVec.ofNat publicParameterBits (0x53434e494850536e61656c + 2 ^ 152 * keptHeight topLayer)
 
-/-- The key derivation: `SHAKE256(T ‖ ADRS ‖ S)` at `KEYS = 9`, read to 50 bytes. -/
+/-- The key derivation: `SHAKE256(T ‖ ADRS ‖ S)` at `KEYS = 9`, read to 52 bytes. -/
 def deriveKeys {m : Type → Type} [HasQuery ShakeCallSpec m] (seed : MasterSeed) : m ShakeOutput :=
   deriveSecrets .keys keyTag .keys seed
 

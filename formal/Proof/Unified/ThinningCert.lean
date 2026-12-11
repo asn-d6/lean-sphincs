@@ -2264,7 +2264,7 @@ theorem checkHingeTable_sound [Params] (hHD : totalHeight ≤ digestBits) (hk4 :
   simpa using checkChernoff_sound hHD hk4 hb32 var hp hc_sum tab.thr true _ hci
 
 theorem checkDeltaCand_sound [Params] (hHD : totalHeight ≤ digestBits) (hk4 : 4 ≤ forsTrees)
-    (hb32 : 2 ^ subtreeHeight < 2 ^ 32) (hnb : neighborBound + 1 = 1261)
+    (hb32 : 2 ^ subtreeHeight < 2 ^ 32) (hnb : neighborBound + 1 = 1561)
     {envD : PoisEnvCert} (hpD : PoisEnvProps envD) (dc : DeltaCandCert)
     (hok : checkDeltaCand digestBits totalHeight subtreeHeight forsTrees forsHeight envD dc = true) :
     dc.cellIdx < envD.cells.length ∧
@@ -2312,11 +2312,11 @@ theorem checkDeltaCand_sound [Params] (hHD : totalHeight ≤ digestBits) (hk4 : 
   have hZ0_nt : Z0 ≠ ⊤ := ENNReal.mul_ne_top ENNReal.ofReal_ne_top (by rw [hν_eq]; exact ENNReal.inv_ne_top.2 hS_pos)
   have hZ0_cap : ((neighborBound + 1 : ℕ) : ℝ≥0∞) * w_lo ≤ Z0 := by
     rw [hnb]
-    calc ((1261 : ℕ) : ℝ≥0∞) * (ENNReal.ofReal ((2 - dc.pLo : ℚ) : ℝ) * ν)
-        = (ENNReal.ofReal (1261 : ℝ) * ENNReal.ofReal ((2 - dc.pLo : ℚ) : ℝ)) * ν := by norm_num; ring
-      _ = ENNReal.ofReal (1261 * ((2 - dc.pLo : ℚ) : ℝ)) * ν := by rw [← ENNReal.ofReal_mul (by norm_num)]
+    calc ((1561 : ℕ) : ℝ≥0∞) * (ENNReal.ofReal ((2 - dc.pLo : ℚ) : ℝ) * ν)
+        = (ENNReal.ofReal (1561 : ℝ) * ENNReal.ofReal ((2 - dc.pLo : ℚ) : ℝ)) * ν := by norm_num; ring
+      _ = ENNReal.ofReal (1561 * ((2 - dc.pLo : ℚ) : ℝ)) * ν := by rw [← ENNReal.ofReal_mul (by norm_num)]
       _ ≤ ENNReal.ofReal (dc.z0 : ℝ) * ν := mul_le_mul_left (ENNReal.ofReal_le_ofReal (by
-            have h1 : ((1261 * (2 - dc.pLo) : ℚ) : ℝ) ≤ (dc.z0 : ℝ) := by exact_mod_cast hz0cap
+            have h1 : ((1561 * (2 - dc.pLo) : ℚ) : ℝ) ≤ (dc.z0 : ℝ) := by exact_mod_cast hz0cap
             push_cast at h1 ⊢; linarith)) ν
   have hr_nn : (0 : ℚ) ≤ dc.rEff := le_trans (by norm_num) hrLo
   have hr1 : r_eff ≤ 1 := by rw [← ENNReal.ofReal_one]; exact ENNReal.ofReal_le_ofReal (by exact_mod_cast hrHi)
@@ -2925,19 +2925,19 @@ theorem cHit_slack_absorb [Params] {x xHi Q : ℕ} (hx1 : 1 ≤ x) (hxHi : x ≤
     Pwin + 2 * ((Q : ℝ≥0∞) / 2 ^ 256) ≤
       ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞) +
         2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
-  have hD : digestBits = 144 := digestBits_eq
+  have hD : digestBits = 160 := digestBits_eq
   set T : ℝ≥0∞ := ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞)
-  have hT_eq : T = ENNReal.ofReal (((x : ℝ) + 1) / (2 : ℝ) ^ 143) := by
-    unfold T; rw [hD, show 144 - 1 = 143 by norm_num,
-      ENNReal.ofReal_div_of_pos (by positivity : (0 : ℝ) < (2 : ℝ) ^ 143)]
+  have hT_eq : T = ENNReal.ofReal (((x : ℝ) + 1) / (2 : ℝ) ^ 159) := by
+    unfold T; rw [hD, show 160 - 1 = 159 by norm_num,
+      ENNReal.ofReal_div_of_pos (by positivity : (0 : ℝ) < (2 : ℝ) ^ 159)]
     congr 1
     · rw [← ENNReal.ofReal_natCast]; congr 1; push_cast; rfl
-    · exact two_pow_eq_ofReal 143
+    · exact two_pow_eq_ofReal 159
   have h2xν_eq : 2 * (x : ℝ≥0∞) * ν * ENNReal.ofReal (((1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (xHi : ℚ)) : ℚ) : ℝ) ≤
-      ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) := by
-    have hνR : ν = ENNReal.ofReal (1 / (2 : ℝ) ^ 144) := by
+      ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) := by
+    have hνR : ν = ENNReal.ofReal (1 / (2 : ℝ) ^ 160) := by
       unfold ν; rw [hD, one_div, ENNReal.ofReal_inv_of_pos (by positivity)]
-      congr 1; exact two_pow_ennreal_eq_ofReal 144
+      congr 1; exact two_pow_ennreal_eq_ofReal 160
     rw [hνR, show (2 : ℝ≥0∞) = ENNReal.ofReal 2 by norm_num, ← ENNReal.ofReal_natCast x,
       ← ENNReal.ofReal_mul (by norm_num), ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
     refine ENNReal.ofReal_le_ofReal ?_
@@ -2947,64 +2947,64 @@ theorem cHit_slack_absorb [Params] {x xHi Q : ℕ} (hx1 : 1 ≤ x) (hxHi : x ≤
       rw [mul_add, mul_one, mul_one_div]
       have : (x : ℝ) / (xHi : ℝ) ≤ 1 := (div_le_one (lt_of_lt_of_le hx_pos hxle)).2 hxle
       linarith
-    have h2 : 2 * (x : ℝ) * (1 / (2 : ℝ) ^ 144) * ((1 - 1 / (2 : ℝ) ^ 40) * (1 + 1 / (xHi : ℝ))) =
-        (1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) * (1 + 1 / (xHi : ℝ))) / (2 : ℝ) ^ 143) := by ring
+    have h2 : 2 * (x : ℝ) * (1 / (2 : ℝ) ^ 160) * ((1 - 1 / (2 : ℝ) ^ 40) * (1 + 1 / (xHi : ℝ))) =
+        (1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) * (1 + 1 / (xHi : ℝ))) / (2 : ℝ) ^ 159) := by ring
     push_cast; rw [h2]
     exact mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right h1 (by positivity)) (by norm_num)
   have hlam := H0.lam_start_le_pow x 512 le_rfl
   have hfail := expectedFail_le_pow 512 le_rfl
-  have hcHit_eq : cHit = ENNReal.ofReal (1 - 1 / (2 : ℝ) ^ 112) := by
+  have hcHit_eq : cHit = ENNReal.ofReal (1 - 1 / (2 : ℝ) ^ 128) := by
     unfold cHit digestAttemptLimit
-    rw [GraphView.card_randomness, hD, two_pow_eq_ofReal 32, two_pow_eq_ofReal 144,
+    rw [GraphView.card_randomness, hD, two_pow_eq_ofReal 32, two_pow_eq_ofReal 160,
       ← ENNReal.ofReal_div_of_pos (by positivity), ← ENNReal.ofReal_one,
       ← ENNReal.ofReal_sub 1 (by positivity)]
     congr 1
-    have hpow : (2 : ℝ) ^ 144 = (2 : ℝ) ^ 32 * (2 : ℝ) ^ 112 := by rw [← pow_add]
-    rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 32 ≠ 0), (by positivity : (2 : ℝ) ^ 112 ≠ 0)]
+    have hpow : (2 : ℝ) ^ 160 = (2 : ℝ) ^ 32 * (2 : ℝ) ^ 128 := by rw [← pow_add]
+    rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 32 ≠ 0), (by positivity : (2 : ℝ) ^ 128 ≠ 0)]
   have hPwin_le : Pwin + 2 * (((x + 1 : ℕ) : ℝ≥0∞) / 2 ^ 256) ≤ T := by
     have hc_pos : cHit ≠ 0 := by rw [hcHit_eq]; exact (ENNReal.ofReal_pos.2 (by norm_num)).ne'
     have hc_nt : cHit ≠ ⊤ := by rw [hcHit_eq]; exact ENNReal.ofReal_ne_top
     rw [← ENNReal.mul_le_mul_iff_right hc_pos hc_nt, mul_add]
-    have h4x : (((4 * (x + signatureLimit) : ℕ) : ℝ≥0∞)) ≤ ENNReal.ofReal ((2 : ℝ) ^ 146) := by
+    have h4x : (((4 * (x + signatureLimit) : ℕ) : ℝ≥0∞)) ≤ ENNReal.ofReal ((2 : ℝ) ^ 162) := by
       rw [← ENNReal.ofReal_natCast]; refine ENNReal.ofReal_le_ofReal ?_
-      have h1 : 4 * (x + signatureLimit) ≤ 2 ^ 146 := by rw [hD] at h2x; omega
+      have h1 : 4 * (x + signatureLimit) ≤ 2 ^ 162 := by rw [hD] at h2x; omega
       exact_mod_cast h1
     have hpow512 : (2 : ℝ≥0∞)⁻¹ ^ 512 = ENNReal.ofReal (1 / (2 : ℝ) ^ 512) := by
       rw [one_div, ENNReal.ofReal_inv_of_pos (by positivity), ← ENNReal.inv_pow,
         two_pow_ennreal_eq_ofReal 512]
     have h256 : cHit * (2 * (((x + 1 : ℕ) : ℝ≥0∞) / 2 ^ 256)) ≤
-        ENNReal.ofReal ((1 / (2 : ℝ) ^ 112) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) := by
+        ENNReal.ofReal ((1 / (2 : ℝ) ^ 96) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) := by
       calc cHit * (2 * (((x + 1 : ℕ) : ℝ≥0∞) / 2 ^ 256))
           ≤ 1 * (2 * (((x + 1 : ℕ) : ℝ≥0∞) / 2 ^ 256)) := mul_le_mul_left cHit_le_one _
-        _ = ENNReal.ofReal ((1 / (2 : ℝ) ^ 112) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) := by
+        _ = ENNReal.ofReal ((1 / (2 : ℝ) ^ 96) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) := by
             rw [one_mul, two_pow_ennreal_eq_ofReal 256, show (2 : ℝ≥0∞) = ENNReal.ofReal 2 by norm_num,
               show ((x + 1 : ℕ) : ℝ≥0∞) = ENNReal.ofReal ((x : ℝ) + 1) by rw [← ENNReal.ofReal_natCast]; congr 1; push_cast; rfl,
               ← ENNReal.ofReal_div_of_pos (by positivity), ← ENNReal.ofReal_mul (by norm_num)]
             congr 1
-            have hpow : (2 : ℝ) ^ 256 = 2 * (2 : ℝ) ^ 112 * (2 : ℝ) ^ 143 := by ring
-            rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 112 ≠ 0), (by positivity : (2 : ℝ) ^ 143 ≠ 0)]
+            have hpow : (2 : ℝ) ^ 256 = 2 * (2 : ℝ) ^ 96 * (2 : ℝ) ^ 159 := by ring
+            rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 96 ≠ 0), (by positivity : (2 : ℝ) ^ 159 ≠ 0)]
     have hpair : (x : ℝ≥0∞) * ν * ν ≤
-        ENNReal.ofReal ((1 / (2 : ℝ) ^ 145) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) := by
-      have hνR : ν = ENNReal.ofReal (1 / (2 : ℝ) ^ 144) := by
+        ENNReal.ofReal ((1 / (2 : ℝ) ^ 161) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) := by
+      have hνR : ν = ENNReal.ofReal (1 / (2 : ℝ) ^ 160) := by
         unfold ν; rw [hD, one_div, ENNReal.ofReal_inv_of_pos (by positivity)]
-        congr 1; exact two_pow_ennreal_eq_ofReal 144
+        congr 1; exact two_pow_ennreal_eq_ofReal 160
       rw [hνR, ← ENNReal.ofReal_natCast x, ← ENNReal.ofReal_mul (Nat.cast_nonneg _),
         ← ENNReal.ofReal_mul (by positivity)]
       refine ENNReal.ofReal_le_ofReal ?_
-      have hpow : (2 : ℝ) ^ 144 * (2 : ℝ) ^ 144 = (2 : ℝ) ^ 145 * (2 : ℝ) ^ 143 := by ring
+      have hpow : (2 : ℝ) ^ 160 * (2 : ℝ) ^ 160 = (2 : ℝ) ^ 161 * (2 : ℝ) ^ 159 := by ring
       have hxle : (x : ℝ) ≤ (x : ℝ) + 1 := le_add_of_nonneg_right zero_le_one
-      calc (x : ℝ) * (1 / (2 : ℝ) ^ 144) * (1 / (2 : ℝ) ^ 144)
-          = (x : ℝ) / ((2 : ℝ) ^ 144 * (2 : ℝ) ^ 144) := by ring
-        _ = (1 / (2 : ℝ) ^ 145) * ((x : ℝ) / (2 : ℝ) ^ 143) := by rw [hpow]; ring
-        _ ≤ (1 / (2 : ℝ) ^ 145) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143) := by gcongr
-    have hL : cHit * Pwin ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143) +
-        1 / (2 : ℝ) ^ 512 + (1 / (2 : ℝ) ^ 145) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143) +
-        (2 : ℝ) ^ 146 * (1 / (2 : ℝ) ^ 512)) := by
+      calc (x : ℝ) * (1 / (2 : ℝ) ^ 160) * (1 / (2 : ℝ) ^ 160)
+          = (x : ℝ) / ((2 : ℝ) ^ 160 * (2 : ℝ) ^ 160) := by ring
+        _ = (1 / (2 : ℝ) ^ 161) * ((x : ℝ) / (2 : ℝ) ^ 159) := by rw [hpow]; ring
+        _ ≤ (1 / (2 : ℝ) ^ 161) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159) := by gcongr
+    have hL : cHit * Pwin ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159) +
+        1 / (2 : ℝ) ^ 512 + (1 / (2 : ℝ) ^ 161) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159) +
+        (2 : ℝ) ^ 162 * (1 / (2 : ℝ) ^ 512)) := by
       calc cHit * Pwin
-          ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) +
+          ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) +
             ENNReal.ofReal (1 / (2 : ℝ) ^ 512) +
-            ENNReal.ofReal ((1 / (2 : ℝ) ^ 145) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) +
-            ENNReal.ofReal ((2 : ℝ) ^ 146) * ENNReal.ofReal (1 / (2 : ℝ) ^ 512) := by
+            ENNReal.ofReal ((1 / (2 : ℝ) ^ 161) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) +
+            ENNReal.ofReal ((2 : ℝ) ^ 162) * ENNReal.ofReal (1 / (2 : ℝ) ^ 512) := by
               refine hmain.trans (add_le_add (add_le_add (add_le_add h2xν_eq ?_) hpair) ?_)
               · rwa [hpow512] at hlam
               · refine mul_le_mul' h4x ?_; rwa [hpow512] at hfail
@@ -3014,41 +3014,41 @@ theorem cHit_slack_absorb [Params] {x xHi Q : ℕ} (hx1 : 1 ≤ x) (hxHi : x ≤
                 ← ENNReal.ofReal_add (by positivity) (by positivity),
                 ← ENNReal.ofReal_add (by positivity) (by positivity)]
     calc cHit * Pwin + cHit * (2 * (((x + 1 : ℕ) : ℝ≥0∞) / 2 ^ 256))
-        ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143) +
-            1 / (2 : ℝ) ^ 512 + (1 / (2 : ℝ) ^ 145) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143) +
-            (2 : ℝ) ^ 146 * (1 / (2 : ℝ) ^ 512)) +
-          ENNReal.ofReal ((1 / (2 : ℝ) ^ 112) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) := add_le_add hL h256
-      _ = ENNReal.ofReal (((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143) +
-            1 / (2 : ℝ) ^ 512 + (1 / (2 : ℝ) ^ 145) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143) +
-            (2 : ℝ) ^ 146 * (1 / (2 : ℝ) ^ 512)) +
-            (1 / (2 : ℝ) ^ 112) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) := by
+        ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159) +
+            1 / (2 : ℝ) ^ 512 + (1 / (2 : ℝ) ^ 161) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159) +
+            (2 : ℝ) ^ 162 * (1 / (2 : ℝ) ^ 512)) +
+          ENNReal.ofReal ((1 / (2 : ℝ) ^ 96) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) := add_le_add hL h256
+      _ = ENNReal.ofReal (((1 - 1 / (2 : ℝ) ^ 40) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159) +
+            1 / (2 : ℝ) ^ 512 + (1 / (2 : ℝ) ^ 161) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159) +
+            (2 : ℝ) ^ 162 * (1 / (2 : ℝ) ^ 512)) +
+            (1 / (2 : ℝ) ^ 96) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) := by
           rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
-      _ ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 112) * (((x : ℝ) + 1) / (2 : ℝ) ^ 143)) := by
+      _ ≤ ENNReal.ofReal ((1 - 1 / (2 : ℝ) ^ 128) * (((x : ℝ) + 1) / (2 : ℝ) ^ 159)) := by
           refine ENNReal.ofReal_le_ofReal ?_
           have hx1R : (2 : ℝ) ≤ (x : ℝ) + 1 := by exact_mod_cast (by omega : 2 ≤ x + 1)
-          have hTmin : (1 : ℝ) / (2 : ℝ) ^ 142 ≤ ((x : ℝ) + 1) / (2 : ℝ) ^ 143 := by
-            have : (2 : ℝ) / (2 : ℝ) ^ 143 = 1 / (2 : ℝ) ^ 142 := by norm_num
+          have hTmin : (1 : ℝ) / (2 : ℝ) ^ 158 ≤ ((x : ℝ) + 1) / (2 : ℝ) ^ 159 := by
+            have : (2 : ℝ) / (2 : ℝ) ^ 159 = 1 / (2 : ℝ) ^ 158 := by norm_num
             rw [← this]; exact div_le_div_of_nonneg_right hx1R (by positivity)
-          have hnum : (1 : ℝ) / (2 : ℝ) ^ 512 + (2 : ℝ) ^ 146 * (1 / (2 : ℝ) ^ 512) ≤
-              (1 / (2 : ℝ) ^ 40 - 2 / (2 : ℝ) ^ 112 - 1 / (2 : ℝ) ^ 145) * (1 / (2 : ℝ) ^ 142) := by
-            have h1 : (1 : ℝ) ≤ (2 : ℝ) ^ 146 := one_le_pow₀ (by norm_num)
-            have h2 : (1 : ℝ) / (2 : ℝ) ^ 512 + (2 : ℝ) ^ 146 * (1 / (2 : ℝ) ^ 512) ≤
-                (2 : ℝ) ^ 147 / (2 : ℝ) ^ 512 := by
-              have h147 : (2 : ℝ) ^ 147 = (2 : ℝ) ^ 146 + (2 : ℝ) ^ 146 := by ring
+          have hnum : (1 : ℝ) / (2 : ℝ) ^ 512 + (2 : ℝ) ^ 162 * (1 / (2 : ℝ) ^ 512) ≤
+              (1 / (2 : ℝ) ^ 40 - 1 / (2 : ℝ) ^ 128 - 1 / (2 : ℝ) ^ 96 - 1 / (2 : ℝ) ^ 161) * (1 / (2 : ℝ) ^ 158) := by
+            have h1 : (1 : ℝ) ≤ (2 : ℝ) ^ 162 := one_le_pow₀ (by norm_num)
+            have h2 : (1 : ℝ) / (2 : ℝ) ^ 512 + (2 : ℝ) ^ 162 * (1 / (2 : ℝ) ^ 512) ≤
+                (2 : ℝ) ^ 163 / (2 : ℝ) ^ 512 := by
+              have h163 : (2 : ℝ) ^ 163 = (2 : ℝ) ^ 162 + (2 : ℝ) ^ 162 := by ring
               have hpos : (0 : ℝ) < (2 : ℝ) ^ 512 := by positivity
-              rw [h147, add_div, mul_one_div]
+              rw [h163, add_div, mul_one_div]
               exact add_le_add (div_le_div_of_nonneg_right h1 hpos.le) le_rfl
-            have h3 : (2 : ℝ) ^ 147 / (2 : ℝ) ^ 512 = 1 / (2 : ℝ) ^ 365 := by
-              have : (2 : ℝ) ^ 512 = (2 : ℝ) ^ 147 * (2 : ℝ) ^ 365 := by rw [← pow_add]
-              rw [this]; field_simp [(by positivity : (2 : ℝ) ^ 147 ≠ 0), (by positivity : (2 : ℝ) ^ 365 ≠ 0)]
-            have h4 : (1 : ℝ) / (2 : ℝ) ^ 365 ≤ 1 / (2 : ℝ) ^ 183 :=
+            have h3 : (2 : ℝ) ^ 163 / (2 : ℝ) ^ 512 = 1 / (2 : ℝ) ^ 349 := by
+              have : (2 : ℝ) ^ 512 = (2 : ℝ) ^ 163 * (2 : ℝ) ^ 349 := by rw [← pow_add]
+              rw [this]; field_simp [(by positivity : (2 : ℝ) ^ 163 ≠ 0), (by positivity : (2 : ℝ) ^ 349 ≠ 0)]
+            have h4 : (1 : ℝ) / (2 : ℝ) ^ 349 ≤ 1 / (2 : ℝ) ^ 199 :=
               one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ (by norm_num) (by norm_num))
-            have h5 : (1 : ℝ) / (2 : ℝ) ^ 183 = (1 / (2 : ℝ) ^ 41) * (1 / (2 : ℝ) ^ 142) := by
-              have : (2 : ℝ) ^ 183 = (2 : ℝ) ^ 41 * (2 : ℝ) ^ 142 := by rw [← pow_add]
-              rw [this]; field_simp [(by positivity : (2 : ℝ) ^ 41 ≠ 0), (by positivity : (2 : ℝ) ^ 142 ≠ 0)]
-            have h6 : (1 : ℝ) / (2 : ℝ) ^ 41 ≤ 1 / (2 : ℝ) ^ 40 - 2 / (2 : ℝ) ^ 112 - 1 / (2 : ℝ) ^ 145 := by norm_num
-            have h7 : (1 / (2 : ℝ) ^ 41) * (1 / (2 : ℝ) ^ 142) ≤
-                (1 / (2 : ℝ) ^ 40 - 2 / (2 : ℝ) ^ 112 - 1 / (2 : ℝ) ^ 145) * (1 / (2 : ℝ) ^ 142) :=
+            have h5 : (1 : ℝ) / (2 : ℝ) ^ 199 = (1 / (2 : ℝ) ^ 41) * (1 / (2 : ℝ) ^ 158) := by
+              have : (2 : ℝ) ^ 199 = (2 : ℝ) ^ 41 * (2 : ℝ) ^ 158 := by rw [← pow_add]
+              rw [this]; field_simp [(by positivity : (2 : ℝ) ^ 41 ≠ 0), (by positivity : (2 : ℝ) ^ 158 ≠ 0)]
+            have h6 : (1 : ℝ) / (2 : ℝ) ^ 41 ≤ 1 / (2 : ℝ) ^ 40 - 1 / (2 : ℝ) ^ 128 - 1 / (2 : ℝ) ^ 96 - 1 / (2 : ℝ) ^ 161 := by norm_num
+            have h7 : (1 / (2 : ℝ) ^ 41) * (1 / (2 : ℝ) ^ 158) ≤
+                (1 / (2 : ℝ) ^ 40 - 1 / (2 : ℝ) ^ 128 - 1 / (2 : ℝ) ^ 96 - 1 / (2 : ℝ) ^ 161) * (1 / (2 : ℝ) ^ 158) :=
               mul_le_mul_of_nonneg_right h6 (by positivity)
             linarith
           nlinarith
@@ -3705,7 +3705,7 @@ theorem checkInterval_cc_ge [Params] {v : ℕ} (hv : numChains ≤ v) (hvS : v +
 
 /-- The Poissonized lower bound on `bellmanDelta` over the cells of `envD` (a step of `checkInterval_sound`). -/
 theorem checkInterval_poisDelta_ge [Params] (hHD : totalHeight ≤ digestBits) (hk4 : 4 ≤ forsTrees)
-    (hb32 : 2 ^ subtreeHeight < 2 ^ 32) (hnb : neighborBound + 1 = 1261)
+    (hb32 : 2 ^ subtreeHeight < 2 ^ 32) (hnb : neighborBound + 1 = 1561)
     {envD : PoisEnvCert} (hpD : PoisEnvProps envD) {deltaCands : List DeltaCandCert}
     (hdeltaCands : ∀ dc ∈ deltaCands, checkDeltaCand digestBits totalHeight subtreeHeight forsTrees forsHeight envD dc = true)
     {iv : IntervalCert} {x : ℕ} (hxLo : iv.xLo ≤ x) (hxHi : x ≤ iv.xHi) (hxLo2 : 2 ≤ iv.xLo) (hx1 : 1 ≤ x)
@@ -4109,7 +4109,7 @@ theorem checkInterval_hh_le [Params] (hHD : totalHeight ≤ digestBits) (hk4 : 4
     let wMinArg : ℚ := (2 * (iv.xHi : ℚ)) / (S - (iv.xHi : ℚ) - 1)
     let wMinLo : ℚ := 1 / expUp wMinArg 4 64
     let l0 : ℚ := (signatureLimit : ℚ) / (2 : ℚ) ^ subtreeHeight + ((2 * iv.xHi + (Mscan - 1) * lmaxHi : ℕ) : ℚ) / S + uHi
-    let dcap : ℚ := iv.bHi / 1261
+    let dcap : ℚ := iv.bHi / 1561
     let sCap : ℚ := iv.rCap * iv.bHi
     let useTabs : Bool := decide (iv.nearIdx < nearTabs.length) && decide (iv.p1Idx < p1Tabs.length)
     let nearTab := nearTabs.getD iv.nearIdx ⟨0, []⟩
@@ -4464,10 +4464,10 @@ theorem checkInterval_rat_sum [Params] (hHD : totalHeight ≤ digestBits) (hk4 :
     let S : ℚ := (2 : ℚ) ^ digestBits
     let uHi : ℚ := (iv.xHi : ℚ) / S
     let binE : ℚ := expUp xlw 4 64 / (2 : ℚ) ^ (envE.kMax + 1)
-    let gNewRat : ℚ := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1261 else 0))
+    let gNewRat : ℚ := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1561 else 0))
     let price2Rat : ℚ := (uHi * lwHi / 2) * meanP_mul
     let targetRat : ℚ := (1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (iv.xHi : ℚ))
-    let dcap : ℚ := iv.bHi / 1261
+    let dcap : ℚ := iv.bHi / 1561
     let sCap : ℚ := iv.rCap * iv.bHi
     let useTabs : Bool := decide (iv.nearIdx < nearTabs.length) && decide (iv.p1Idx < p1Tabs.length)
     let nearTab := nearTabs.getD iv.nearIdx ⟨0, []⟩
@@ -4565,7 +4565,7 @@ theorem checkInterval_rat_sum [Params] (hHD : totalHeight ≤ digestBits) (hk4 :
 establishes. -/
 theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
     (hHD : totalHeight ≤ digestBits) (hk4 : 4 ≤ forsTrees) (hb32 : 2 ^ subtreeHeight < 2 ^ 32)
-    (hnb : neighborBound + 1 = 1261) {v : ℕ} (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ digestBits) (hN38 : signatureLimit < 2 ^ 38)
+    (hnb : neighborBound + 1 = 1561) {v : ℕ} (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ digestBits) (hN38 : signatureLimit < 2 ^ 38)
     {envE envD : PoisEnvCert} (hpE : PoisEnvProps envE) (hpD : PoisEnvProps envD)
     {nearTabs p1Tabs : List HingeTableCert} {deltaCands : List DeltaCandCert}
     (hnearTabs : ∀ t ∈ nearTabs, checkHingeTable digestBits totalHeight subtreeHeight forsTrees forsHeight 1 envE t = true)
@@ -4602,7 +4602,7 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
     let binD : ℚ := expUp xlw 4 64 / (2 : ℚ) ^ (envD.kMax + 1)
     let meanP_mul : ℚ := envE.meanPTot / (1 - envE.tail) + S * binE
     let meanC_mul : ℚ := envE.meanCTot / (1 - envE.tail) + (forsTrees : ℚ) * S * binE
-    let gNewRat : ℚ := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1261 else 0))
+    let gNewRat : ℚ := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1561 else 0))
     let price2Rat : ℚ := (uHi * lwHi / 2) * meanP_mul
     let pfLo : ℚ := 1 - 1 / (S - (iv.xHi : ℚ))
     let wMinArg : ℚ := (2 * (iv.xHi : ℚ)) / (S - (iv.xHi : ℚ) - 1)
@@ -4611,7 +4611,7 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
     let targetRat : ℚ := (1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (iv.xHi : ℚ))
     let ccArg : ℚ := ((iv.xHi : ℚ) * ((v + 1 : ℕ) : ℚ)) / (S - ((v + 1 : ℕ) : ℚ))
     let ccLo : ℚ := 1 / expUp ccArg 4 64
-    let dcap : ℚ := iv.bHi / 1261
+    let dcap : ℚ := iv.bHi / 1561
     let sCap : ℚ := iv.rCap * iv.bHi
     let useTabs : Bool := decide (iv.nearIdx < nearTabs.length) && decide (iv.p1Idx < p1Tabs.length)
     let nearTab := nearTabs.getD iv.nearIdx ⟨0, []⟩
@@ -4696,7 +4696,7 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
   have hdeltaCap_eq : deltaCap B_min = ENNReal.ofReal (dcap : ℝ) := by
     unfold deltaCap; rw [hnb]
     simp only [B_min, dcap, Rat.cast_div, Rat.cast_ofNat]
-    rw [ENNReal.ofReal_div_of_pos (by norm_num : (0 : ℝ) < 1261)]
+    rw [ENNReal.ofReal_div_of_pos (by norm_num : (0 : ℝ) < 1561)]
     congr 1; norm_num
   -- Lower bounds on `probeFactor x`, `wMinOf x`, `ccStep ^ x`
   have hpf_ge : ENNReal.ofReal (pfLo : ℝ) ≤ probeFactor x := by
@@ -4885,7 +4885,7 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
   have hgNew_le : (x : ℝ≥0∞) * (landing * H0.wbarOf x * startVal (H0.wbarOf x) (gNew B_min) x) ≤
       (2 * (x : ℝ≥0∞) * ν) * ENNReal.ofReal (gNewRat : ℝ) := by
     have hg_start : ((2 ^ digestBits : ℕ) : ℝ≥0∞) * startVal (H0.wbarOf x) (gNew B_min) x ≤
-        ENNReal.ofReal ((meanP_mul + meanC_mul * (iv.bHi / 1261) : ℚ) : ℝ) := by
+        ENNReal.ofReal ((meanP_mul + meanC_mul * (iv.bHi / 1561) : ℚ) : ℝ) := by
       have hfun : gNew B_min = fun d => price d + deltaCap B_min * priceNear d := funext fun d => by unfold gNew; ring
       rw [hfun, startVal_add, startVal_const_mul, mul_add, hdeltaCap_eq]
       calc ((2 ^ digestBits : ℕ) : ℝ≥0∞) * startVal (H0.wbarOf x) price x +
@@ -4894,7 +4894,7 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
             ENNReal.ofReal (dcap : ℝ) * (((2 ^ digestBits : ℕ) : ℝ≥0∞) * startVal (H0.wbarOf x) priceNear x) := by ring
         _ ≤ ENNReal.ofReal (meanP_mul : ℝ) + ENNReal.ofReal (dcap : ℝ) * ENNReal.ofReal (meanC_mul : ℝ) :=
             add_le_add hP_start (mul_le_mul_right hC_start _)
-        _ = ENNReal.ofReal ((meanP_mul + meanC_mul * (iv.bHi / 1261) : ℚ) : ℝ) := by
+        _ = ENNReal.ofReal ((meanP_mul + meanC_mul * (iv.bHi / 1561) : ℚ) : ℝ) := by
             rw [← ENNReal.ofReal_mul hdcap_nn, ← ENNReal.ofReal_add hmeanP_mul_nn (mul_nonneg hdcap_nn hmeanC_mul_nn)]
             congr 1; simp only [dcap, Rat.cast_add, Rat.cast_mul, Rat.cast_div, Rat.cast_ofNat]; ring
     calc (x : ℝ≥0∞) * (landing * H0.wbarOf x * startVal (H0.wbarOf x) (gNew B_min) x)
@@ -4902,7 +4902,7 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
           calc _ = (x : ℝ≥0∞) * (landing * H0.wbarOf x * ((ν * ((2 ^ digestBits : ℕ) : ℝ≥0∞)) * startVal (H0.wbarOf x) (gNew B_min) x)) := by
                 rw [mul_comm ν, hS_mul_ν, one_mul]
             _ = _ := by ring
-      _ ≤ ((x : ℝ≥0∞) * ν) * (ENNReal.ofReal (lwHi : ℝ) * ENNReal.ofReal ((meanP_mul + meanC_mul * (iv.bHi / 1261) : ℚ) : ℝ)) :=
+      _ ≤ ((x : ℝ≥0∞) * ν) * (ENNReal.ofReal (lwHi : ℝ) * ENNReal.ofReal ((meanP_mul + meanC_mul * (iv.bHi / 1561) : ℚ) : ℝ)) :=
           mul_le_mul_right (mul_le_mul' hlw_le hg_start) _
       _ = (2 * (x : ℝ≥0∞) * ν) * ENNReal.ofReal (gNewRat : ℝ) := by
           rw [← ENNReal.ofReal_mul hlw_nn, mul_assoc (2 : ℝ≥0∞), mul_comm (2 : ℝ≥0∞), mul_assoc ((x : ℝ≥0∞) * ν)]
@@ -4958,12 +4958,12 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
     lam (H0.LmaxOf x) 0 x + (x : ℝ≥0∞) * ν * ν + ((4 * (x + signatureLimit) : ℕ) : ℝ≥0∞) * expectedFail
   have hc_pos : cHit ≠ 0 := by
     unfold cHit digestAttemptLimit
-    rw [GraphView.card_randomness, digestBits_eq, two_pow_eq_ofReal 32, two_pow_eq_ofReal 144,
+    rw [GraphView.card_randomness, digestBits_eq, two_pow_eq_ofReal 32, two_pow_eq_ofReal 160,
       ← ENNReal.ofReal_div_of_pos (by positivity), ← ENNReal.ofReal_one, ← ENNReal.ofReal_sub 1 (by positivity)]
     exact (ENNReal.ofReal_pos.2 (by
-      have hpow : (2 : ℝ) ^ 144 = (2 : ℝ) ^ 32 * (2 : ℝ) ^ 112 := by rw [← pow_add]
-      have : (2 : ℝ) ^ 32 / (2 : ℝ) ^ 144 = 1 / (2 : ℝ) ^ 112 := by
-        rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 32 ≠ 0), (by positivity : (2 : ℝ) ^ 112 ≠ 0)]
+      have hpow : (2 : ℝ) ^ 160 = (2 : ℝ) ^ 32 * (2 : ℝ) ^ 128 := by rw [← pow_add]
+      have : (2 : ℝ) ^ 32 / (2 : ℝ) ^ 160 = 1 / (2 : ℝ) ^ 128 := by
+        rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 32 ≠ 0), (by positivity : (2 : ℝ) ^ 128 ≠ 0)]
       rw [this]; norm_num)).ne'
   have hc_nt : cHit ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top cHit_le_one
   have hstep_seed : ∀ gs : Absorb.STab,
@@ -5018,7 +5018,7 @@ set_option maxHeartbeats 1200000 in
 /-- Soundness of one interval certificate `iv` for any `x ∈ [iv.xLo, iv.xHi]`. -/
 theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
     (hHD : totalHeight ≤ digestBits) (hk4 : 4 ≤ forsTrees) (hb32 : 2 ^ subtreeHeight < 2 ^ 32)
-    (hnb : neighborBound + 1 = 1261) {v : ℕ} (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ digestBits) (hN38 : signatureLimit < 2 ^ 38)
+    (hnb : neighborBound + 1 = 1561) {v : ℕ} (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ digestBits) (hN38 : signatureLimit < 2 ^ 38)
     {envE envD : PoisEnvCert} (hpE : PoisEnvProps envE) (hpD : PoisEnvProps envD)
     {excTabs nearTabs p1Tabs : List HingeTableCert} {deltaCands : List DeltaCandCert}
     (hexcTabs : ∀ t ∈ excTabs, checkHingeTable digestBits totalHeight subtreeHeight forsTrees forsHeight 0 envE t = true)
@@ -5065,7 +5065,7 @@ theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
   set lossRat : ℚ := (1 - iv.bLo) / (2 * uLo)
   set meanP_mul : ℚ := envE.meanPTot / (1 - envE.tail) + S * binE
   set meanC_mul : ℚ := envE.meanCTot / (1 - envE.tail) + (forsTrees : ℚ) * S * binE
-  set gNewRat : ℚ := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1261 else 0))
+  set gNewRat : ℚ := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1561 else 0))
   set price2Rat : ℚ := (uHi * lwHi / 2) * meanP_mul
   set pfLo : ℚ := 1 - 1 / (S - (iv.xHi : ℚ))
   set wMinArg : ℚ := (2 * (iv.xHi : ℚ)) / (S - (iv.xHi : ℚ) - 1)
@@ -5344,12 +5344,12 @@ theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
       lam (H0.LmaxOf x) 0 x + (x : ℝ≥0∞) * ν * ν + ((4 * (x + signatureLimit) : ℕ) : ℝ≥0∞) * expectedFail
     have hc_pos : cHit ≠ 0 := by
       unfold cHit digestAttemptLimit
-      rw [GraphView.card_randomness, digestBits_eq, two_pow_eq_ofReal 32, two_pow_eq_ofReal 144,
+      rw [GraphView.card_randomness, digestBits_eq, two_pow_eq_ofReal 32, two_pow_eq_ofReal 160,
         ← ENNReal.ofReal_div_of_pos (by positivity), ← ENNReal.ofReal_one, ← ENNReal.ofReal_sub 1 (by positivity)]
       exact (ENNReal.ofReal_pos.2 (by
-        have hpow : (2 : ℝ) ^ 144 = (2 : ℝ) ^ 32 * (2 : ℝ) ^ 112 := by rw [← pow_add]
-        have : (2 : ℝ) ^ 32 / (2 : ℝ) ^ 144 = 1 / (2 : ℝ) ^ 112 := by
-          rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 32 ≠ 0), (by positivity : (2 : ℝ) ^ 112 ≠ 0)]
+        have hpow : (2 : ℝ) ^ 160 = (2 : ℝ) ^ 32 * (2 : ℝ) ^ 128 := by rw [← pow_add]
+        have : (2 : ℝ) ^ 32 / (2 : ℝ) ^ 160 = 1 / (2 : ℝ) ^ 128 := by
+          rw [hpow]; field_simp [(by positivity : (2 : ℝ) ^ 32 ≠ 0), (by positivity : (2 : ℝ) ^ 128 ≠ 0)]
         rw [this]; norm_num)).ne'
     have hc_nt : cHit ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top cHit_le_one
     have hstep_seed : ∀ gs : Absorb.STab,
@@ -5410,7 +5410,7 @@ theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
       hhCov⟩, hhBgap⟩, hhPgap⟩, hokCands⟩, hdlb0⟩, hsum_le⟩
     set ccArg : ℚ := ((iv.xHi : ℚ) * ((v + 1 : ℕ) : ℚ)) / (S - ((v + 1 : ℕ) : ℚ))
     set ccLo : ℚ := 1 / expUp ccArg 4 64
-    set dcap : ℚ := iv.bHi / 1261
+    set dcap : ℚ := iv.bHi / 1561
     set sCap : ℚ := iv.rCap * iv.bHi
     set useTabs : Bool := decide (iv.nearIdx < nearTabs.length) && decide (iv.p1Idx < p1Tabs.length)
     set nearTab := nearTabs.getD iv.nearIdx ⟨0, []⟩
@@ -5479,7 +5479,7 @@ theorem checkIntervalsCover_sound (qCut : ℕ) : ∀ (cur : ℕ) (ivs : List Int
 
 /-- Main unified small-budget theorem covering every `x ∈ [1, cert.qCut]`. -/
 theorem det_small_caseUnified [Params] (hb0 : 0 < keptHeight topLayer) (D v H b k a N : ℕ)
-    (hD : digestBits = D) (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ D) (hnb : neighborBound + 1 = 1261)
+    (hD : digestBits = D) (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ D) (hnb : neighborBound + 1 = 1561)
     (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k) (ha : forsHeight = a)
     (hN : signatureLimit = N)
     (cert : UnifiedCert) (hok : checkUnifiedCert D v H b k a N cert = true)

@@ -103,10 +103,15 @@ theorem fcnt_search_succ {β γ : Type} (inputs : ℕ → HashInput) (decode : H
   | none => rfl
   | some v => exact congrArg _ (fcnt_map f T _ _)
 
-theorem searchWeight_of_mem {x : HashInput} (h : x ∈ Signing.searchClass) :
+theorem searchWeight_of_mem_digest {x : HashInput} (h : x ∈ Signing.digestClass) :
+    Signing.searchWeight (.inl x) = 2 := by
+  rw [Signing.searchWeight, ite_eq_left (Signing.digestClass_subset_searchClass h),
+    Signing.length_of_mem_digestClass h]
+
+theorem searchWeight_of_mem_encoding {lay : Layer} {x : HashInput} (h : x ∈ Signing.encodingClass lay) :
     Signing.searchWeight (.inl x) = 1 := by
-  rw [Signing.searchWeight]
-  exact ite_eq_left h
+  rw [Signing.searchWeight, ite_eq_left (Signing.encodingClass_subset_searchClass lay h),
+    Signing.length_of_mem_encodingClass h]
 
 /-- The computations of `sequenceDep` that returns a value: its count is at least their counts. -/
 theorem fcnt_sequenceDep : ∀ {k : ℕ} {α : Fin k → Type}
@@ -204,7 +209,7 @@ theorem tries_base (hH : Agree H T) (prf : HashOutput) (P : PublicParameter) (ms
     rw [randomizerHashInput, ← sign_frame, List.append_assoc]
   rw [hin, hH.keccak, sign_toNat_take, sign_length_bytesLE, sign_toNat_bytesLE32]
   have hp : (256 : ℕ) ^ (32 - N) = 2 ^ (hashOutputBits - digestBits) := by
-    rw [show hashOutputBits - digestBits = 112 from rfl, show 32 - N = 14 from rfl]
+    rw [show hashOutputBits - digestBits = 96 from rfl, show 32 - N = 12 from rfl]
     norm_num
   rw [hp]
   unfold deriveRandomizer truncateHashBE TargetSum.outputValue
@@ -245,7 +250,7 @@ theorem signTries_le_of (H : Hashes Id) (sk : SecretKey) (m R' : Bytes) (idx : �
     (h1 : ∀ s M, Gen.signLayer H sk idx 0 M0 = some (s, M) → M = M1)
     (h2 : ∀ s M, Gen.signLayer H sk idx 1 M1 = some (s, M) → M = M2) :
     signTries H sk m ≤
-      randomizerTries H sk m ATTEMPTS (toNat ((H.keccak256 (sk.prf ++ sk.P ++ FRAME ++ m)).take N)) +
+      2 * randomizerTries H sk m ATTEMPTS (toNat ((H.keccak256 (sk.prf ++ sk.P ++ FRAME ++ m)).take N)) +
         (layerTries H sk idx 0 M0 + layerTries H sk idx 1 M1 + layerTries H sk idx 2 M2) := by
   unfold signTries
   simp only [sign_bind_id]
@@ -270,7 +275,7 @@ theorem signTries_le_sum (hH : Agree H T) (sk : Seeded.SecretKey) (msg : Message
     (hloop : signDigestLoop (m := Id) sk msg digestAttemptLimit
       (deriveRandomizer (m := Id) sk.prf sk.parameter msg) = some (r, i)) :
     signTries H (encSecretKey Par.b sk) (encMessage msg) ≤
-      randomizerTries H (encSecretKey Par.b sk) (bytesLE 36 msg) ATTEMPTS
+      2 * randomizerTries H (encSecretKey Par.b sk) (bytesLE 36 msg) ATTEMPTS
           (toNat ((H.keccak256 (bytesLE 32 sk.prf ++ bytesLE hashBytes sk.parameter ++ FRAME ++
             bytesLE 36 msg)).take N)) +
         ∑ lay : Layer, counterTries H (bytesLE hashBytes sk.parameter) (layerAddress lay)
@@ -362,13 +367,13 @@ variable [Par] (f : QueryImpl HashSpec Id) (T : HashInput → ShakeOutput) {H : 
 theorem randomizerTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (sk : Seeded.SecretKey)
     (msg : Message) (R0 : Randomness) {γ : Type} (success : ℕ → Index → OracleComp TwoHash γ) :
     ∀ n t Rn : ℕ, BitVec.ofNat digestBits Rn = R0 + BitVec.ofNat digestBits t →
-      randomizerTries H (encSecretKey Par.b sk) (bytesLE 36 msg) n Rn ≤
+      2 * randomizerTries H (encSecretKey Par.b sk) (bytesLE 36 msg) n Rn ≤
         fcnt f T (Signing.search (Signing.digestInputs sk msg R0) Signing.landDecode success n t)
   | 0, _, _, _ => Nat.zero_le _
   | n + 1, t, Rn, hR => by
     let _ := idHash f
     let _ := idShake T
-    have hbe : be N Rn = bytesBE hashBytes (BitVec.ofNat digestBits Rn) := sign_be_eq 18 Rn
+    have hbe : be N Rn = bytesBE hashBytes (BitVec.ofNat digestBits Rn) := sign_be_eq 20 Rn
     have hnext : BitVec.ofNat digestBits ((Rn + 1) % 2 ^ (8 * N)) =
         R0 + BitVec.ofNat digestBits (t + 1) := by
       rw [show BitVec.ofNat digestBits ((Rn + 1) % 2 ^ (8 * N)) = BitVec.ofNat digestBits Rn + 1 from
@@ -393,15 +398,15 @@ theorem randomizerTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (sk : Seed
       rw [hd, ← hidx]
       exact sign_landed_iff _
     rw [randomizerTries, fcnt_search_succ,
-      searchWeight_of_mem
-      (Signing.digestClass_subset_searchClass (Signing.digestInputs_mem sk msg R0 t))]
+      searchWeight_of_mem_digest (Signing.digestInputs_mem sk msg R0 t)]
     by_cases hl : Landed (blockIndex (f (Signing.digestInputs sk msg R0 t)))
     · rw [ite_eq_left (hcond.mpr hl)]
       omega
     · rw [ite_eq_right (fun h ↦ hl (hcond.mp h))]
       have hdec : Signing.landDecode (f (Signing.digestInputs sk msg R0 t)) = none := ite_eq_right hl
-      rw [hdec]
-      exact Nat.add_le_add_left (randomizerTries_le hH sk msg R0 success n (t + 1) _ hnext) 1
+      simp only [hdec]
+      have ih := randomizerTries_le hH sk msg R0 success n (t + 1) _ hnext
+      omega
 
 /-- The attempts of the spec's counter search are search queries of the proofs' search. -/
 theorem counterTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (P : PublicParameter) (lay : Layer)
@@ -422,8 +427,8 @@ theorem counterTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (P : PublicPa
         Spec.T ↔ _
       rw [hd, List.sum_ofFn]
       exact Iff.rfl
-    rw [counterTries, fcnt_search_succ, searchWeight_of_mem
-      (Signing.encodingClass_subset_searchClass lay (Signing.encodeInput_mem P lay tree leaf M hM c))]
+    rw [counterTries, fcnt_search_succ, searchWeight_of_mem_encoding
+      (Signing.encodeInput_mem P lay tree leaf M hM c)]
     by_cases hv : TargetSum.Valid (TargetSum.outputEncoding
         (f (Completeness.encodeInput P lay tree leaf M c)))
     · rw [ite_eq_left (hcond.mpr hv)]

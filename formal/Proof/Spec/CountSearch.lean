@@ -49,11 +49,11 @@ theorem wotsCounter_some (H : Hashes Id) (P : Bytes) (layer tree leaf : ℕ) (M 
     · simp only [hs, ↓reduceIte] at h
       exact ih _ _ _ h
 
-/-- A WOTS+C signature makes the calls of its search, 5 for its secrets and at most `T` chain steps. -/
+/-- A WOTS+C signature makes the calls of its search, 6 for its secrets and at most `T` chain steps. -/
 theorem wotsSign_calls_le (H : Hashes Id) (hH : H.Sized) (P S : Bytes) (layer tree leaf : ℕ)
     (M : Bytes) (hP : P.length = N) (hS : S.length = 32) (hM : M.length = N) :
     (Gen.wotsSign (counted H) P S layer tree leaf M).2 ≤
-      counterTries H P layer tree leaf M ATTEMPTS 0 + (5 + T) := by
+      counterTries H P layer tree leaf M ATTEMPTS 0 + (6 + T) := by
   unfold Gen.wotsSign
   have h1 := wotsCounter_calls H P layer tree leaf M hP hM ATTEMPTS 0
   have h2 := wotsCounter_some H P layer tree leaf M ATTEMPTS 0
@@ -79,10 +79,10 @@ theorem wotsSign_calls_le (H : Hashes Id) (hH : H.Sized) (P S : Bytes) (layer tr
       hlen', sum_map_getD, hsum]
     omega
 
-/-- The randomizer search makes one call per attempt. -/
+/-- The randomizer search makes two calls per attempt. -/
 theorem randomizer_calls (H : Hashes Id) (sk : SecretKey) (m : Bytes) (hP : sk.P.length = N)
     (hroot : sk.root.length = N) (hm : m.length = MSG_LEN) : ∀ attempts R : ℕ,
-    (Gen.randomizer (counted H) sk m attempts R).2 = randomizerTries H sk m attempts R := by
+    (Gen.randomizer (counted H) sk m attempts R).2 = 2 * randomizerTries H sk m attempts R := by
   intro attempts
   induction attempts with
   | zero => intro R; rfl
@@ -98,6 +98,7 @@ theorem randomizer_calls (H : Hashes Id) (sk : SecretKey) (m : Bytes) (hP : sk.P
     by_cases h : (position index 2).2 < 2 ^ sk.b
     · simp only [h, ↓reduceIte, Counted.pure_snd]
     · simp only [h, ↓reduceIte, ih]
+      omega
 
 /-- The randomizer search returns `K` FORS indices. -/
 theorem randomizer_some (H : Hashes Id) (sk : SecretKey) (m : Bytes) :

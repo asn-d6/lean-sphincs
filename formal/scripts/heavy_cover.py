@@ -185,12 +185,12 @@ ELOW = Fr(27182818283, 10 ** 10)
 
 # ---------------- scheme constants (leanSPHINCS H=28) ----------------
 
-N_BYTES = 18
+N_BYTES = 20
 D = 8 * N_BYTES
 LAYERS = (18, 5, 5)
 TOP, TOTAL = LAYERS[0], sum(LAYERS)
 KQ = Fr(1, 2 ** TOTAL)
-FK, FA = 16, 10
+FK, FA = 17, 10
 CUSHION = 1
 
 def slackOf(D):

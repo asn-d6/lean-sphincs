@@ -4,9 +4,9 @@
     python3 scripts/check.py --write   writes src/LeanSphincs.sol and test/LeanSphincs.t.sol (needs pycryptodome)
     python3 evm/gen.py --measure       runs `forge test` and writes gas.json
 
-The scheme is sphincs.py's: hash values of 18 bytes, FORS of 16 trees of height 10, three layers of
-trees of heights 5, 5 and 18 (bottom first) of WOTS+C keys of 36 chains of length 16 whose digits sum to 340,
-messages of 36 bytes, signatures of 5,646 bytes. Every key and signature here is made and checked by sphincs.py,
+The scheme is sphincs.py's: hash values of 20 bytes, FORS of 17 trees of height 10, three layers of
+trees of heights 5, 5 and 18 (bottom first) of WOTS+C keys of 40 chains of length 16 whose digits sum to 375,
+messages of 36 bytes, signatures of 6,732 bytes. Every key and signature here is made and checked by sphincs.py,
 run with pycryptodome's Keccak-256 and hashlib's SHAKE256 in place of its pure-Python sponge.
 
 src/LeanSphincs.sol is the verifier, `verify(bytes32 P, bytes32 root, bytes32 m0, bytes32 m1, bytes sig)`, in
@@ -299,7 +299,7 @@ contract LeanSphincs {{
     function verify(bytes32 P, bytes32 root, bytes32 m0, bytes32 m1, bytes calldata sig) external pure returns (bool) {{
         assembly {{
             // Memory: P at 0x00, the address at {AD:#x}, the payload from {PL:#x} (see evm/gen.py). An address is the 22 low
-            // bytes of a word written at {AW:#04x}, whose 10 high bytes are the bytes 8 to 17 of P. The block uses memory
+            // bytes of a word written at {AW:#04x}, whose 10 high bytes are the bytes {AW} to {N - 1} of P. The block uses memory
             // from 0 without allocating, free-memory pointer included, and always ends in `return`: not to be inlined.
             // {LEAF:#x}: the input of the FORS key, then of each one-time leaf (the same buffer).
 
@@ -348,7 +348,7 @@ contract LeanSphincs {{
             mstore(0x00, P)
             let tree := and(shr({256 - 8 * (md + tb)}, d0), {(1 << tree_bits) - 1:#x})
             let leaf := and(shr({256 - 8 * (md + tb + lb)}, d0), {(1 << leaf_bits) - 1:#x})
-            let tail := shl(176, shr(112, P))            // the bytes 8 to 17 of P, above every address
+            let tail := shl(176, shr({256 - 8 * N}, P))            // the bytes {AW} to {N - 1} of P, above every address
             let lay := or(tail, shl(104, tree))          // layer 0, the bottom tree
             // FORS, at the address of the bottom one-time key
             mstore({LEAF:#x}, P)
@@ -623,10 +623,11 @@ def sources():
     # Accepted: single-leaf top-tree keys at fixed top-tree leaves >= 2^10 (standard keys only use leaves < 2^10,
     # leaving bits 10-17 always 0). Together these exercise every bit 10-17 as both 0 and 1.
     S_top = bytes([11]) * 32
-    o = sphincs.shake256(sphincs.TAG + bytes(6) + bytes([sphincs.AUTOMATED]) + sphincs.adrs(0, 0, sphincs.KEYS) + S_top, N + 32)
+    o = sphincs.shake256(sphincs.TAG + bytes(N - 12) + bytes([sphincs.AUTOMATED]) + sphincs.adrs(0, 0, sphincs.KEYS) + S_top, N + 32)
     P_top, prf_top = o[:N], o[N:]
     surrogates_top = sphincs.secrets(P_top, S_top, LAYERS[2], sphincs.adrs(2, 0, sphincs.SURROGATE))
     mod, mask = 2**(8 * N), (1 << LAYERS[2]) - 1
+    md = (K * A + 7) // 8
     for target in (0x3ffff, 0x2a555, 0x15aaa, 0x20000):
         m_top = message(b"top", target.to_bytes(4, "big"))
         root_top = sphincs.climb(sphincs.wots_pk(P_top, S_top, 2, 0, target), target, surrogates_top, sphincs.tree_node(P_top, 2, 0))
@@ -636,7 +637,7 @@ def sources():
         i = 0
         while True:
             R = ((R0 + i) % mod).to_bytes(N, "big")
-            if ((int.from_bytes(H(R + suffix)[20:23], "big") >> LAYERS[1]) & mask) == target:
+            if ((int.from_bytes(H(R + suffix)[md:md + 3], "big") >> LAYERS[1]) & mask) == target:
                 break
             i += 1
         index, indices = sphincs.digest(R, P_top, root_top, m_top)

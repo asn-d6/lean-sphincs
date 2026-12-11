@@ -40,9 +40,9 @@ def honestLength : HashDomain → ℕ
   | .forsRoots .. => hashBytes * forsTrees
 
 /-- No honest payload has the length of the tail of a randomizer input (`88` bytes) or of a digest
-input (`92` bytes). -/
+input (`96` bytes). -/
 theorem honestLength_ne (dom : HashDomain) :
-    honestLength dom ≠ 88 ∧ honestLength dom ≠ 92 := by
+    honestLength dom ≠ 88 ∧ honestLength dom ≠ 96 := by
   have hn := hashBytes_eq
   cases dom <;> simp only [honestLength, hn] <;> omega
 

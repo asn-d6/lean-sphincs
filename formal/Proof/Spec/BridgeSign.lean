@@ -296,30 +296,30 @@ class Par where
 
 /-- The proofs' parameters with a kept height. -/
 @[reducible] instance Par.params [Par] : Params :=
-  .hyper18 28 3 5 Par.b 16 10 Par.limit (hb := Par.hb)
+  .hyper18 28 3 5 Par.b 17 10 Par.limit (hb := Par.hb)
 
 variable [Par] [HasQuery HashSpec Id] [HasQuery ShakeCallSpec Id]
 
 /-- The spec's hashes are the hash calls of the proofs' algorithms run in `Id`, SHAKE256 a table. -/
 structure Agree (H : Hashes Id) (T : HashInput → ShakeOutput) : Prop where
   keccak : ∀ x, H.keccak256 x = bytesLE 32 ((oracleHash (m := Id) x))
-  shake : ∀ x length, length ≤ 18432 → H.shake256 x length = (bytesLE shakeBytes (T x)).take length
+  shake : ∀ x length, length ≤ 20480 → H.shake256 x length = (bytesLE shakeBytes (T x)).take length
   call : ∀ c : HashInput × ShakeRead,
     (HasQuery.query (spec := ShakeCallSpec) (m := Id) c) = shakePrefix c.2 (T c.1)
 
 variable {H : Hashes Id} {T : HashInput → ShakeOutput}
 
-theorem sign_shakeBytes : shakeBytes = 18432 := (by decide : 18 * max 36 (2 ^ 10) = 18432)
+theorem sign_shakeBytes : shakeBytes = 20480 := (by decide : 20 * max 40 (2 ^ 10) = 20480)
 
 theorem sign_take_bytesLE (o : HashOutput) :
-    (bytesLE 32 o).take 18 = bytesLE hashBytes (truncateHash o) :=
-  sign_bytesLE_extract 32 o 0 18 (by omega)
+    (bytesLE 32 o).take 20 = bytesLE hashBytes (truncateHash o) :=
+  sign_bytesLE_extract 32 o 0 20 (by omega)
 
 /-- The tweakable hash. -/
 theorem sign_th_bridge (hH : Agree H T) (P : PublicParameter) (d : HashDomain) (x : HashInput) :
     Gen.th H (bytesLE hashBytes P) (tweakBytes d) x =
       bytesLE hashBytes ((tweakableHash (m := Id) P d x)) := by
-  show (H.keccak256 (bytesLE hashBytes P ++ tweakBytes d ++ x)).take 18 = _
+  show (H.keccak256 (bytesLE hashBytes P ++ tweakBytes d ++ x)).take 20 = _
   rw [hH.keccak]
   exact sign_take_bytesLE _
 
@@ -338,13 +338,13 @@ theorem sign_adrs_treeFields (typ : ℕ) (lay : Layer) (tree : TreeIndex) (keypa
 theorem sign_secrets_bridge (hH : Agree H T) (P S address : Bytes) (count : ℕ) (hc : count ≤ 1024) :
     Gen.secrets H P S count address =
       (List.range count).map fun i ↦ bytesLE hashBytes (secretOf i (T (P ++ address ++ S))) := by
-  show (H.shake256 (P ++ address ++ S) (count * 18)).toChunks 18 = _
+  show (H.shake256 (P ++ address ++ S) (count * 20)).toChunks 20 = _
   have hsb := sign_shakeBytes
-  rw [hH.shake _ _ (by omega), sign_toChunks_eq 18 (by omega) count _ (by simp; omega)]
+  rw [hH.shake _ _ (by omega), sign_toChunks_eq 20 (by omega) count _ (by simp; omega)]
   refine List.map_congr_left fun i hi ↦ ?_
   have hi' : i < count := List.mem_range.mp hi
   rw [List.drop_take, List.take_take, Nat.min_eq_left (by omega),
-    sign_bytesLE_extract shakeBytes _ (18 * i) 18 (by omega), (Nat.mul_assoc 8 18 i).symm]
+    sign_bytesLE_extract shakeBytes _ (20 * i) 20 (by omega), (Nat.mul_assoc 8 20 i).symm]
   rfl
 
 /-- A walk along a chain. -/
@@ -584,8 +584,8 @@ theorem sign_sibling_lt (h leaf z : ℕ) (hleaf : leaf < 2 ^ h) (hz : z < h) :
 
 /-! ### The digest and the randomizer -/
 
-theorem sign_forsMessageBytes : forsMessageBytes = 20 := by
-  have h1 : forsTrees = 16 := rfl
+theorem sign_forsMessageBytes : forsMessageBytes = 22 := by
+  have h1 : forsTrees = 17 := rfl
   have h2 : forsHeight = 10 := rfl
   rw [forsMessageBytes, h1, h2]
 
@@ -598,13 +598,13 @@ theorem sign_treeIndexBytes : treeIndexBytes = 3 := by
 theorem sign_leafIndexBytes : leafIndexBytes = 1 := by
   rw [leafIndexBytes, sign_bottomHeight]
 
-theorem sign_digestBytes : digestBytes = 24 := by
+theorem sign_digestBytes : digestBytes = 26 := by
   rw [digestBytes, sign_treeIndexBytes, sign_leafIndexBytes, sign_forsMessageBytes]
 
 theorem sign_digestCalls : digestCalls = 1 := by
   rw [digestCalls, sign_digestBytes]
 
-theorem sign_messageDigestBits : messageDigestBits = 192 := by
+theorem sign_messageDigestBits : messageDigestBits = 208 := by
   rw [messageDigestBits, sign_digestBytes]
 
 theorem sign_context : CONTEXT = messageContext := by decide +kernel
@@ -621,7 +621,7 @@ theorem sign_messageDigest_eq (P : PublicParameter) (root : Digest) (msg : Messa
   rw [sign_sequenceFin_id]
   rfl
 
-theorem sign_digestByte (o : HashOutput) (j : ℕ) (hj : j < 24) :
+theorem sign_digestByte (o : HashOutput) (j : ℕ) (hj : j < 26) :
     digestByte (truncateMessageDigest fun _ : DigestCall ↦ o) j = o.toNat / 2 ^ (8 * j) % 256 := by
   have hval : digestValue (fun _ : DigestCall ↦ o) = o.toNat := by
     have h1 := digestValue_mod (fun _ : DigestCall ↦ o)
@@ -633,7 +633,7 @@ theorem sign_digestByte (o : HashOutput) (j : ℕ) (hj : j < 24) :
     sign_byte_mod_pow _ _ _ (by omega)]
 
 /-- A field of the digest is the number of its bytes. -/
-theorem sign_digestInt (o : HashOutput) (s c : ℕ) (h : s + c ≤ 24) :
+theorem sign_digestInt (o : HashOutput) (s c : ℕ) (h : s + c ≤ 26) :
     digestInt (truncateMessageDigest fun _ : DigestCall ↦ o) s c =
       toNat (((bytesLE 32 o).drop s).take c) := by
   rw [sign_toNat_slice 32 o s c (by omega), digestInt,
@@ -656,13 +656,13 @@ theorem sign_digest_bridge (hH : Agree H T) (P : PublicParameter) (root : Digest
   simp only [sign_bind_id, sign_pure_id]
   rw [hin, hH.keccak, sign_messageDigest_eq]
   generalize oracleHash (m := Id) (messageDigestInput P root msg r) = o
-  have h20 := sign_digestInt o 0 20 (by omega)
-  have h3 := sign_digestInt o 20 3 (by omega)
-  have h1 := sign_digestInt o 23 1 (by omega)
-  rw [List.drop_zero] at h20
-  have hb : digestInt (truncateMessageDigest fun _ : DigestCall ↦ o) 23 1 =
-      ((bytesLE 32 o).getD 23 0).toNat := by
-    rw [sign_toNat_getD_bytesLE 32 o 23 (by omega), ← sign_digestByte o 23 (by omega), digestInt]
+  have h22 := sign_digestInt o 0 22 (by omega)
+  have h3 := sign_digestInt o 22 3 (by omega)
+  have h1 := sign_digestInt o 25 1 (by omega)
+  rw [List.drop_zero] at h22
+  have hb : digestInt (truncateMessageDigest fun _ : DigestCall ↦ o) 25 1 =
+      ((bytesLE 32 o).getD 25 0).toNat := by
+    rw [sign_toNat_getD_bytesLE 32 o 25 (by omega), ← sign_digestByte o 25 (by omega), digestInt]
     simp
   refine congrArg₂ Prod.mk ?_ ?_
   · show _ = digestTree _ * 2 ^ bottomHeight + digestKeypair _
@@ -672,7 +672,7 @@ theorem sign_digest_bridge (hH : Agree H T) (P : PublicParameter) (root : Digest
   · refine sign_map_range_eq_ofFn _ _ fun κ ↦ ?_
     show _ = digestInt _ 0 forsMessageBytes / 2 ^ (8 * forsMessageBytes - forsHeight * (κ.val + 1)) %
       2 ^ forsHeight
-    rw [sign_forsMessageBytes, h20]
+    rw [sign_forsMessageBytes, h22]
     rfl
 
 /-- The spec's test of the kept leaves is the proofs' `Landed`. -/
@@ -737,7 +737,7 @@ theorem sign_randomizer_bridge (hH : Agree H T) (sk : Seeded.SecretKey) (msg : M
           (signDigestLoop (m := Id) sk msg attempts (BitVec.ofNat digestBits R))
   | 0, R => rfl
   | attempts + 1, R => by
-    have hbe : be N R = bytesBE hashBytes (BitVec.ofNat digestBits R) := sign_be_eq 18 R
+    have hbe : be N R = bytesBE hashBytes (BitVec.ofNat digestBits R) := sign_be_eq 20 R
     have hnext : BitVec.ofNat digestBits ((R + 1) % 2 ^ (8 * N)) = BitVec.ofNat digestBits R + 1 :=
       sign_ofNat_succ digestBits R
     have hd := sign_digest_bridge hH sk.parameter sk.root msg (BitVec.ofNat digestBits R)
@@ -1489,9 +1489,9 @@ theorem sign_position_bottom (index : Index) :
 
 /-- The base randomizer. -/
 theorem sign_base (o : HashOutput) :
-    BitVec.ofNat digestBits (toNat (List.take 18 (bytesLE 32 o))) = truncateHashBE o := by
-  have h1 : (2 : ℕ) ^ (hashOutputBits - digestBits) = 256 ^ (32 - 18) := by
-    show (2 : ℕ) ^ (256 - 144) = 256 ^ (32 - 18)
+    BitVec.ofNat digestBits (toNat (List.take 20 (bytesLE 32 o))) = truncateHashBE o := by
+  have h1 : (2 : ℕ) ^ (hashOutputBits - digestBits) = 256 ^ (32 - 20) := by
+    show (2 : ℕ) ^ (256 - 160) = 256 ^ (32 - 20)
     norm_num
   rw [truncateHashBE, sign_toNat_take, sign_toNat_bytesLE32, sign_length_bytesLE, h1]
   rfl

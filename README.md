@@ -9,14 +9,14 @@ A stateless hash-based signature scheme for Ethereum, with a Lean 4 proof of its
 
 | Property         | Value                                                                  |
 | ---------------- | ---------------------------------------------------------------------- |
-| Construction     | FORS `k=16, a=10` · hypertree `h=18+5+5` · WOTS+C `v=36, w=16, T=340`  |
-| Security         | 143-bit SUF-CMA (single-user) in the random permutation model          |
-| Signature limits | 340,000 (standard users) / 32,610,000 (automated users)                |
-| Signature        | 5,646 B                                                                |
-| Keys             | 36 B public key, 32 B secret seed                                      |
+| Construction     | FORS `k=17, a=10` · hypertree `h=18+5+5` · WOTS+C `v=40, w=16, T=375`  |
+| Security         | 159-bit SUF-CMA (single-user) in the random permutation model          |
+| Signature limits | 68,500 (standard users) / 4,960,000 (automated users)                  |
+| Signature        | 6,732 B                                                                |
+| Keys             | 40 B public key, 32 B secret seed                                      |
 | Message          | 36 B                                                                   |
-| EVM execution    | ≤ 82,952 gas, any input (warm call; +2,500 cold; 812 Keccak-256 calls) |
-| EVM calldata     | 390,040 gas floor (after Glamsterdam; absorbs execution)               |
+| EVM execution    | ≤ 91,089 gas, any input (warm call; +2,500 cold; 898 Keccak-256 calls) |
+| EVM calldata     | 459,672 gas floor (after Glamsterdam; absorbs execution)               |
 
 ## Start here
 

@@ -42,18 +42,18 @@ open leanSphincs.Rpm.Cost
 
 /-! ## The loss of one hash call -/
 
-/-- The numerator over `2^288` of the terms of `hashLoss` other than `c`: `6 / 2^144`,
-`2 · 2^ν / 2^256`, and `C(2^ν, 2) · (1 / 2^256 + (2 hashes + 5) / 2^288)`. -/
+/-- The numerator over `2^320` of the terms of `hashLoss` other than `c`: `6 / 2^160`,
+`2 · 2^ν / 2^256`, and `C(2^ν, 2) · (1 / 2^256 + (2 hashes + 5) / 2^320)`. -/
 def hashLossNum (ν hashes : ℕ) : ℕ :=
-  6 * 2 ^ 144 + 2 * 2 ^ ν * 2 ^ 32 + 2 ^ ν * (2 ^ ν - 1) / 2 * (2 ^ 32 + 2 * hashes + 5)
+  6 * 2 ^ 160 + 2 * 2 ^ ν * 2 ^ 64 + 2 ^ ν * (2 ^ ν - 1) / 2 * (2 ^ 64 + 2 * hashes + 5)
 
 /-- What one hash call gains at most among `2^ν` users whose keys have at most `hashes` hashes,
 when the largest covered fraction is at most `c`:
 
-  `c + 6 / 2^144 + 2 N / 2^256 + N (N - 1) / 2 · (1 / 2^256 + (2 hashes + 5) / 2^288)`
+  `c + 6 / 2^160 + 2 N / 2^256 + N (N - 1) / 2 · (1 / 2^256 + (2 hashes + 5) / 2^320)`
   for `N = 2^ν`. -/
 def hashLoss (ν hashes : ℕ) (c : ℚ) : ℚ :=
-  c + (hashLossNum ν hashes : ℚ) / 2 ^ 288
+  c + (hashLossNum ν hashes : ℚ) / 2 ^ 320
 
 /-- The bound `c` on the largest covered fraction gives `bits` bits among `2^ν` users whose keys
 have at most `hashes` hashes: `0 ≤ c` and `hashLoss + 2^-200 ≤ 2^-bits`. -/
@@ -71,23 +71,23 @@ theorem inv_two_pow_eq (a b c : ℕ) (h : a + b = c) :
   rw [← h, pow_add, ENNReal.mul_inv (Or.inl (h0 a)) (Or.inl (ht a)), mul_left_comm,
     ENNReal.mul_inv_cancel (h0 b) (ht b), mul_one]
 
-/-- `forgeryBound` over the common denominator `2^288`. -/
+/-- `forgeryBound` over the common denominator `2^320`. -/
 theorem forgeryBound_eq (N qH hashes : ℕ) (c : ℝ≥0∞) :
     forgeryBound N qH hashes c = qH * c +
-      ((qH * (6 * 2 ^ 144 + 2 * N * 2 ^ 32) +
-        N * (N - 1) / 2 * (2 ^ 32 + 2 * hashes + 1 + 4 * qH) : ℕ) : ℝ≥0∞) * (2 ^ 288)⁻¹ := by
-  have e144 := inv_two_pow_eq 144 144 288 rfl
-  have e256 := inv_two_pow_eq 256 32 288 rfl
+      ((qH * (6 * 2 ^ 160 + 2 * N * 2 ^ 64) +
+        N * (N - 1) / 2 * (2 ^ 64 + 2 * hashes + 1 + 4 * qH) : ℕ) : ℝ≥0∞) * (2 ^ 320)⁻¹ := by
+  have e160 := inv_two_pow_eq 160 160 320 rfl
+  have e256 := inv_two_pow_eq 256 64 320 rfl
   unfold forgeryBound
   set C := N * (N - 1) / 2
-  simp only [div_eq_mul_inv, e144, e256, one_mul]
+  simp only [div_eq_mul_inv, e160, e256, one_mul]
   push_cast
   ring
 
-/-- `hashLoss` in `ℝ≥0∞`, over the denominator `2^288`. -/
+/-- `hashLoss` in `ℝ≥0∞`, over the denominator `2^320`. -/
 theorem ofReal_hashLoss {ν hashes : ℕ} {c : ℚ} (hc : 0 ≤ c) :
     ENNReal.ofReal (hashLoss ν hashes c : ℝ) =
-      ENNReal.ofReal (c : ℝ) + (hashLossNum ν hashes : ℝ≥0∞) * (2 ^ 288)⁻¹ := by
+      ENNReal.ofReal (c : ℝ) + (hashLossNum ν hashes : ℝ≥0∞) * (2 ^ 320)⁻¹ := by
   have hc' : (0 : ℝ) ≤ c := by exact_mod_cast hc
   rw [hashLoss, Rat.cast_add, Rat.cast_div, Rat.cast_natCast, Rat.cast_pow, Rat.cast_ofNat,
     ENNReal.ofReal_add hc' (by positivity), ENNReal.ofReal_div_of_pos (by positivity),
@@ -100,16 +100,16 @@ theorem forgeryBound_le_mul {ν hashes N qH h : ℕ} {c : ℚ} (hc : 0 ≤ c) (h
     forgeryBound N qH h (ENNReal.ofReal (c : ℝ)) ≤ qH * ENNReal.ofReal (hashLoss ν hashes c : ℝ) := by
   have hC : N * (N - 1) / 2 ≤ 2 ^ ν * (2 ^ ν - 1) / 2 :=
     Nat.div_le_div_right (Nat.mul_le_mul hN (Nat.sub_le_sub_right hN 1))
-  have a1 : 2 ^ 32 ≤ qH * 2 ^ 32 := Nat.le_mul_of_pos_left _ hq
+  have a1 : 2 ^ 64 ≤ qH * 2 ^ 64 := Nat.le_mul_of_pos_left _ hq
   have a2 : h ≤ qH * hashes := hh.trans (Nat.le_mul_of_pos_left _ hq)
-  have key : 2 ^ 32 + 2 * h + 1 + 4 * qH ≤ qH * (2 ^ 32 + 2 * hashes + 5) := by
-    have e : qH * (2 ^ 32 + 2 * hashes + 5) = qH * 2 ^ 32 + 2 * (qH * hashes) + 5 * qH := by ring
+  have key : 2 ^ 64 + 2 * h + 1 + 4 * qH ≤ qH * (2 ^ 64 + 2 * hashes + 5) := by
+    have e : qH * (2 ^ 64 + 2 * hashes + 5) = qH * 2 ^ 64 + 2 * (qH * hashes) + 5 * qH := by ring
     omega
-  have hnat : qH * (6 * 2 ^ 144 + 2 * N * 2 ^ 32) +
-      N * (N - 1) / 2 * (2 ^ 32 + 2 * h + 1 + 4 * qH) ≤ qH * hashLossNum ν hashes := by
-    calc qH * (6 * 2 ^ 144 + 2 * N * 2 ^ 32) + N * (N - 1) / 2 * (2 ^ 32 + 2 * h + 1 + 4 * qH)
-        ≤ qH * (6 * 2 ^ 144 + 2 * 2 ^ ν * 2 ^ 32) +
-            2 ^ ν * (2 ^ ν - 1) / 2 * (qH * (2 ^ 32 + 2 * hashes + 5)) := by
+  have hnat : qH * (6 * 2 ^ 160 + 2 * N * 2 ^ 64) +
+      N * (N - 1) / 2 * (2 ^ 64 + 2 * h + 1 + 4 * qH) ≤ qH * hashLossNum ν hashes := by
+    calc qH * (6 * 2 ^ 160 + 2 * N * 2 ^ 64) + N * (N - 1) / 2 * (2 ^ 64 + 2 * h + 1 + 4 * qH)
+        ≤ qH * (6 * 2 ^ 160 + 2 * 2 ^ ν * 2 ^ 64) +
+            2 ^ ν * (2 ^ ν - 1) / 2 * (qH * (2 ^ 64 + 2 * hashes + 5)) := by
           gcongr
       _ = qH * hashLossNum ν hashes := by unfold hashLossNum; ring
   rw [forgeryBound_eq, ofReal_hashLoss hc, mul_add (qH : ℝ≥0∞), ← mul_assoc (qH : ℝ≥0∞)]
@@ -147,14 +147,14 @@ profile. -/
 theorem signCost_profile_le (p : Profile) : @signCost p.params ≤ 2 ^ 35 := by
   cases p <;> decide +kernel
 
-/-- `verifierCost`, the bound on the permutation calls of one verification, is at most `2^11` for
+/-- `verifierCost`, the bound on the permutation calls of one verification, is at most `2^12` for
 either profile. -/
-theorem verifierCost_profile_le (p : Profile) : @verifierCost p.params ≤ 2 ^ 11 := by
+theorem verifierCost_profile_le (p : Profile) : @verifierCost p.params ≤ 2 ^ 12 := by
   cases p <;> decide +kernel
 
-/-- `verifierHashCalls`, the bound on the hash calls of one verification, is `812` for either
+/-- `verifierHashCalls`, the bound on the hash calls of one verification, is `898` for either
 profile. -/
-theorem verifierHashCalls_profile (p : Profile) : @Security.verifierHashCalls p.params = 812 := by
+theorem verifierHashCalls_profile (p : Profile) : @Security.verifierHashCalls p.params = 898 := by
   cases p
   · exact @Security.verifierHashCalls_h28 (Profile.params .standard) rfl rfl rfl rfl
   · exact @Security.verifierHashCalls_h28 (Profile.params .automated) rfl rfl rfl rfl
@@ -166,9 +166,9 @@ theorem hashCount_profile_le (p : Profile) : @hashCount p.params ≤ 2 ^ 60 + 2 
   · exact @hashCount_h28 (Profile.params .automated) rfl rfl rfl rfl rfl
 
 /-- The calls of `π` and `π⁻¹` of the game of `n ≤ M` users with `q' ≤ q` adversary calls, for
-`q ≥ 1`: at most `q · (M · 2^28 + 1 + 2^35 + 2^11)`. -/
+`q ≥ 1`: at most `q · (M · 2^28 + 1 + 2^35 + 2^12)`. -/
 theorem usersCalls_profile_le (p : Profile) {n M q' q : ℕ} (hn : n ≤ M) (hq' : q' ≤ q)
-    (hq : 1 ≤ q) : usersCalls p.params n q' ≤ q * (M * 2 ^ 28 + 1 + 2 ^ 35 + 2 ^ 11) := by
+    (hq : 1 ≤ q) : usersCalls p.params n q' ≤ q * (M * 2 ^ 28 + 1 + 2 ^ 35 + 2 ^ 12) := by
   have hK := keygenCost_profile_le p
   have hS := signCost_profile_le p
   have hV := verifierCost_profile_le p
@@ -176,7 +176,7 @@ theorem usersCalls_profile_le (p : Profile) {n M q' q : ℕ} (hn : n ≤ M) (hq'
     (Nat.mul_le_mul hn hK).trans (Nat.le_mul_of_pos_left _ hq)
   have h2 : @signCost p.params * q' ≤ q * 2 ^ 35 := by
     rw [mul_comm]; exact Nat.mul_le_mul hq' hS
-  have h3 : @verifierCost p.params ≤ q * 2 ^ 11 := hV.trans (Nat.le_mul_of_pos_left _ hq)
+  have h3 : @verifierCost p.params ≤ q * 2 ^ 12 := hV.trans (Nat.le_mul_of_pos_left _ hq)
   show n * @keygenCost p.params + (q' + @signCost p.params * q') + @verifierCost p.params ≤ _
   rw [mul_add, mul_add, mul_add, mul_one]
   omega
@@ -186,7 +186,7 @@ users is at most `q · 2^-200`, for `bits ≤ 160`. -/
 theorem transferLoss_le (p : Profile) {ν bits n q' q : ℕ} (hν : ν ≤ 40) (hbits : bits ≤ 160)
     (hn : n ≤ 2 ^ ν) (hq' : q' ≤ q) (hq : 1 ≤ q) (hqb : q < 2 ^ bits) :
     ((usersCalls p.params n q' : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤ q * (2 ^ 200)⁻¹ := by
-  set W := 2 ^ ν * 2 ^ 28 + 1 + 2 ^ 35 + 2 ^ 11
+  set W := 2 ^ ν * 2 ^ 28 + 1 + 2 ^ 35 + 2 ^ 12
   have hU := usersCalls_profile_le p hn hq' hq
   have hW : W ≤ 2 ^ 69 := by
     have : 2 ^ ν ≤ 2 ^ 40 := Nat.pow_le_pow_right (by norm_num) hν
@@ -215,22 +215,22 @@ for either profile, at most `2^ν ≤ 2^40` users and `bits ≤ 160`, with
 `ε n q' = forgeryBound n (q' + verifierHashCalls) hashCount c`. -/
 theorem harith_of_givesBits (p : Profile) {ν bits : ℕ} {c : ℚ} (hν : ν ≤ 40) (hbits : bits ≤ 160)
     (hb : GivesBits ν (2 ^ 60 + 2 ^ 56) c bits) :
-    ∀ n, 1 ≤ n → n ≤ 2 ^ ν → ∀ q, 829 ≤ q →
-      min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls p.params) (@hashCount p.params)
+    ∀ n, 1 ≤ n → n ≤ 2 ^ ν → ∀ q, 919 ≤ q →
+      min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls p.params) (@hashCount p.params)
           (ENNReal.ofReal (c : ℝ)) +
-        ((usersCalls p.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+        ((usersCalls p.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
         (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
   intro n _ hn q hq
   rw [← ENNReal.inv_pow]
   by_cases hqb : q < 2 ^ bits
   · refine min_le_right _ _ |>.trans ?_
     rw [verifierHashCalls_profile]
-    have hF : forgeryBound n (q - 829 + 812) (@hashCount p.params) (ENNReal.ofReal (c : ℝ)) ≤
+    have hF : forgeryBound n (q - 919 + 898) (@hashCount p.params) (ENNReal.ofReal (c : ℝ)) ≤
         q * ENNReal.ofReal (hashLoss ν (2 ^ 60 + 2 ^ 56) c : ℝ) := by
       refine (forgeryBound_le_mul hb.1 (by omega) hn (hashCount_profile_le p)).trans ?_
       gcongr
       omega
-    have hT := transferLoss_le p hν hbits hn (Nat.sub_le q 829) (by omega) hqb
+    have hT := transferLoss_le p hν hbits hn (Nat.sub_le q 919) (by omega) hqb
     calc _ ≤ q * ENNReal.ofReal (hashLoss ν (2 ^ 60 + 2 ^ 56) c : ℝ) + q * (2 ^ 200)⁻¹ :=
           add_le_add hF hT
       _ = q * (ENNReal.ofReal (hashLoss ν (2 ^ 60 + 2 ^ 56) c : ℝ) + (2 ^ 200)⁻¹) := by
@@ -263,163 +263,163 @@ to `2^ν` from the certificate of `Parameters/H28.lean`, and the hypothesis `har
 holds for at that bound (one more bit fails already for `c + 6 / 2^144`). -/
 
 /-- The largest covered fraction of the standard profile (`h = 28`, `2^20` kept FORS instances,
-`340000` signatures) among at most `2^10` users is at most `510 / 1000 / 2 ^ 138`. -/
+`68500` signatures) among at most `2^10` users is at most `786 / 1000 / 2 ^ 156`. -/
 theorem coverMax_standard_users10 : ∀ n, n ≤ 2 ^ 10 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 20 n 340000 ≤
-      ENNReal.ofReal ((510 / 1000 / 2 ^ 138 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.standard_users10 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 20 n 68500 ≤
+      ENNReal.ofReal ((786 / 1000 / 2 ^ 156 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.standard_users10 hn
 
-/-- The bound `510 / 1000 / 2 ^ 138` on the largest covered fraction gives 138 bits among
+/-- The bound `786 / 1000 / 2 ^ 156` on the largest covered fraction gives 155 bits among
 `2^10` users. -/
-theorem givesBits_standard_users10 : GivesBits 10 (2 ^ 60 + 2 ^ 56) (510 / 1000 / 2 ^ 138) 138 := by
+theorem givesBits_standard_users10 : GivesBits 10 (2 ^ 60 + 2 ^ 56) (786 / 1000 / 2 ^ 156) 155 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the standard profile, at most `2^10` users: 138 bits.** -/
-theorem harith_standard_users10 : ∀ n, 1 ≤ n → n ≤ 2 ^ 10 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.standard.params)
-        (@hashCount Profile.standard.params) (ENNReal.ofReal ((510 / 1000 / 2 ^ 138 : ℚ) : ℝ)) +
-      ((usersCalls Profile.standard.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 138 :=
+/-- **The hypothesis `harith` for the standard profile, at most `2^10` users: 155 bits.** -/
+theorem harith_standard_users10 : ∀ n, 1 ≤ n → n ≤ 2 ^ 10 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.standard.params)
+        (@hashCount Profile.standard.params) (ENNReal.ofReal ((786 / 1000 / 2 ^ 156 : ℚ) : ℝ)) +
+      ((usersCalls Profile.standard.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 155 :=
   harith_of_givesBits Profile.standard (by norm_num) (by norm_num) givesBits_standard_users10
 
 /-- The largest covered fraction of the standard profile (`h = 28`, `2^20` kept FORS instances,
-`340000` signatures) among at most `2^20` users is at most `913 / 1000 / 2 ^ 134`. -/
+`68500` signatures) among at most `2^20` users is at most `905 / 1000 / 2 ^ 150`. -/
 theorem coverMax_standard_users20 : ∀ n, n ≤ 2 ^ 20 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 20 n 340000 ≤
-      ENNReal.ofReal ((913 / 1000 / 2 ^ 134 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.standard_users20 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 20 n 68500 ≤
+      ENNReal.ofReal ((905 / 1000 / 2 ^ 150 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.standard_users20 hn
 
-/-- The bound `913 / 1000 / 2 ^ 134` on the largest covered fraction gives 134 bits among
+/-- The bound `905 / 1000 / 2 ^ 150` on the largest covered fraction gives 150 bits among
 `2^20` users. -/
-theorem givesBits_standard_users20 : GivesBits 20 (2 ^ 60 + 2 ^ 56) (913 / 1000 / 2 ^ 134) 134 := by
+theorem givesBits_standard_users20 : GivesBits 20 (2 ^ 60 + 2 ^ 56) (905 / 1000 / 2 ^ 150) 150 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the standard profile, at most `2^20` users: 134 bits.** -/
-theorem harith_standard_users20 : ∀ n, 1 ≤ n → n ≤ 2 ^ 20 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.standard.params)
-        (@hashCount Profile.standard.params) (ENNReal.ofReal ((913 / 1000 / 2 ^ 134 : ℚ) : ℝ)) +
-      ((usersCalls Profile.standard.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 134 :=
+/-- **The hypothesis `harith` for the standard profile, at most `2^20` users: 150 bits.** -/
+theorem harith_standard_users20 : ∀ n, 1 ≤ n → n ≤ 2 ^ 20 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.standard.params)
+        (@hashCount Profile.standard.params) (ENNReal.ofReal ((905 / 1000 / 2 ^ 150 : ℚ) : ℝ)) +
+      ((usersCalls Profile.standard.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 150 :=
   harith_of_givesBits Profile.standard (by norm_num) (by norm_num) givesBits_standard_users20
 
 /-- The largest covered fraction of the standard profile (`h = 28`, `2^20` kept FORS instances,
-`340000` signatures) among at most `2^30` users is at most `848 / 1000 / 2 ^ 130`. -/
+`68500` signatures) among at most `2^30` users is at most `953 / 1000 / 2 ^ 146`. -/
 theorem coverMax_standard_users30 : ∀ n, n ≤ 2 ^ 30 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 20 n 340000 ≤
-      ENNReal.ofReal ((848 / 1000 / 2 ^ 130 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.standard_users30 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 20 n 68500 ≤
+      ENNReal.ofReal ((953 / 1000 / 2 ^ 146 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.standard_users30 hn
 
-/-- The bound `848 / 1000 / 2 ^ 130` on the largest covered fraction gives 130 bits among
+/-- The bound `953 / 1000 / 2 ^ 146` on the largest covered fraction gives 146 bits among
 `2^30` users. -/
-theorem givesBits_standard_users30 : GivesBits 30 (2 ^ 60 + 2 ^ 56) (848 / 1000 / 2 ^ 130) 130 := by
+theorem givesBits_standard_users30 : GivesBits 30 (2 ^ 60 + 2 ^ 56) (953 / 1000 / 2 ^ 146) 146 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the standard profile, at most `2^30` users: 130 bits.** -/
-theorem harith_standard_users30 : ∀ n, 1 ≤ n → n ≤ 2 ^ 30 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.standard.params)
-        (@hashCount Profile.standard.params) (ENNReal.ofReal ((848 / 1000 / 2 ^ 130 : ℚ) : ℝ)) +
-      ((usersCalls Profile.standard.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 130 :=
+/-- **The hypothesis `harith` for the standard profile, at most `2^30` users: 146 bits.** -/
+theorem harith_standard_users30 : ∀ n, 1 ≤ n → n ≤ 2 ^ 30 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.standard.params)
+        (@hashCount Profile.standard.params) (ENNReal.ofReal ((953 / 1000 / 2 ^ 146 : ℚ) : ℝ)) +
+      ((usersCalls Profile.standard.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 146 :=
   harith_of_givesBits Profile.standard (by norm_num) (by norm_num) givesBits_standard_users30
 
 /-- The largest covered fraction of the standard profile (`h = 28`, `2^20` kept FORS instances,
-`340000` signatures) among at most `2^40` users is at most `521 / 1000 / 2 ^ 126`. -/
+`68500` signatures) among at most `2^40` users is at most `906 / 1000 / 2 ^ 142`. -/
 theorem coverMax_standard_users40 : ∀ n, n ≤ 2 ^ 40 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 20 n 340000 ≤
-      ENNReal.ofReal ((521 / 1000 / 2 ^ 126 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.standard_users40 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 20 n 68500 ≤
+      ENNReal.ofReal ((906 / 1000 / 2 ^ 142 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.standard_users40 hn
 
-/-- The bound `521 / 1000 / 2 ^ 126` on the largest covered fraction gives 126 bits among
+/-- The bound `906 / 1000 / 2 ^ 142` on the largest covered fraction gives 142 bits among
 `2^40` users. -/
-theorem givesBits_standard_users40 : GivesBits 40 (2 ^ 60 + 2 ^ 56) (521 / 1000 / 2 ^ 126) 126 := by
+theorem givesBits_standard_users40 : GivesBits 40 (2 ^ 60 + 2 ^ 56) (906 / 1000 / 2 ^ 142) 142 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the standard profile, at most `2^40` users: 126 bits.** -/
-theorem harith_standard_users40 : ∀ n, 1 ≤ n → n ≤ 2 ^ 40 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.standard.params)
-        (@hashCount Profile.standard.params) (ENNReal.ofReal ((521 / 1000 / 2 ^ 126 : ℚ) : ℝ)) +
-      ((usersCalls Profile.standard.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 126 :=
+/-- **The hypothesis `harith` for the standard profile, at most `2^40` users: 142 bits.** -/
+theorem harith_standard_users40 : ∀ n, 1 ≤ n → n ≤ 2 ^ 40 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.standard.params)
+        (@hashCount Profile.standard.params) (ENNReal.ofReal ((906 / 1000 / 2 ^ 142 : ℚ) : ℝ)) +
+      ((usersCalls Profile.standard.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 142 :=
   harith_of_givesBits Profile.standard (by norm_num) (by norm_num) givesBits_standard_users40
 
 /-- The largest covered fraction of the automated profile (`h = 28`, `2^28` kept FORS instances,
-`32610000` signatures) among at most `2^10` users is at most `660 / 1000 / 2 ^ 140`. -/
+`4960000` signatures) among at most `2^10` users is at most `705 / 1000 / 2 ^ 157`. -/
 theorem coverMax_automated_users10 : ∀ n, n ≤ 2 ^ 10 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 28 n 32610000 ≤
-      ENNReal.ofReal ((660 / 1000 / 2 ^ 140 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.automated_users10 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 28 n 4960000 ≤
+      ENNReal.ofReal ((705 / 1000 / 2 ^ 157 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.automated_users10 hn
 
-/-- The bound `660 / 1000 / 2 ^ 140` on the largest covered fraction gives 139 bits among
+/-- The bound `705 / 1000 / 2 ^ 157` on the largest covered fraction gives 156 bits among
 `2^10` users. -/
-theorem givesBits_automated_users10 : GivesBits 10 (2 ^ 60 + 2 ^ 56) (660 / 1000 / 2 ^ 140) 139 := by
+theorem givesBits_automated_users10 : GivesBits 10 (2 ^ 60 + 2 ^ 56) (705 / 1000 / 2 ^ 157) 156 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the automated profile, at most `2^10` users: 139 bits.** -/
-theorem harith_automated_users10 : ∀ n, 1 ≤ n → n ≤ 2 ^ 10 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.automated.params)
-        (@hashCount Profile.automated.params) (ENNReal.ofReal ((660 / 1000 / 2 ^ 140 : ℚ) : ℝ)) +
-      ((usersCalls Profile.automated.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 139 :=
+/-- **The hypothesis `harith` for the automated profile, at most `2^10` users: 156 bits.** -/
+theorem harith_automated_users10 : ∀ n, 1 ≤ n → n ≤ 2 ^ 10 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.automated.params)
+        (@hashCount Profile.automated.params) (ENNReal.ofReal ((705 / 1000 / 2 ^ 157 : ℚ) : ℝ)) +
+      ((usersCalls Profile.automated.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 156 :=
   harith_of_givesBits Profile.automated (by norm_num) (by norm_num) givesBits_automated_users10
 
 /-- The largest covered fraction of the automated profile (`h = 28`, `2^28` kept FORS instances,
-`32610000` signatures) among at most `2^20` users is at most `654 / 1000 / 2 ^ 136`. -/
+`4960000` signatures) among at most `2^20` users is at most `533 / 1000 / 2 ^ 152`. -/
 theorem coverMax_automated_users20 : ∀ n, n ≤ 2 ^ 20 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 28 n 32610000 ≤
-      ENNReal.ofReal ((654 / 1000 / 2 ^ 136 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.automated_users20 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 28 n 4960000 ≤
+      ENNReal.ofReal ((533 / 1000 / 2 ^ 152 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.automated_users20 hn
 
-/-- The bound `654 / 1000 / 2 ^ 136` on the largest covered fraction gives 136 bits among
+/-- The bound `533 / 1000 / 2 ^ 152` on the largest covered fraction gives 152 bits among
 `2^20` users. -/
-theorem givesBits_automated_users20 : GivesBits 20 (2 ^ 60 + 2 ^ 56) (654 / 1000 / 2 ^ 136) 136 := by
+theorem givesBits_automated_users20 : GivesBits 20 (2 ^ 60 + 2 ^ 56) (533 / 1000 / 2 ^ 152) 152 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the automated profile, at most `2^20` users: 136 bits.** -/
-theorem harith_automated_users20 : ∀ n, 1 ≤ n → n ≤ 2 ^ 20 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.automated.params)
-        (@hashCount Profile.automated.params) (ENNReal.ofReal ((654 / 1000 / 2 ^ 136 : ℚ) : ℝ)) +
-      ((usersCalls Profile.automated.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 136 :=
+/-- **The hypothesis `harith` for the automated profile, at most `2^20` users: 152 bits.** -/
+theorem harith_automated_users20 : ∀ n, 1 ≤ n → n ≤ 2 ^ 20 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.automated.params)
+        (@hashCount Profile.automated.params) (ENNReal.ofReal ((533 / 1000 / 2 ^ 152 : ℚ) : ℝ)) +
+      ((usersCalls Profile.automated.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 152 :=
   harith_of_givesBits Profile.automated (by norm_num) (by norm_num) givesBits_automated_users20
 
 /-- The largest covered fraction of the automated profile (`h = 28`, `2^28` kept FORS instances,
-`32610000` signatures) among at most `2^30` users is at most `987 / 1000 / 2 ^ 133`. -/
+`4960000` signatures) among at most `2^30` users is at most `563 / 1000 / 2 ^ 148`. -/
 theorem coverMax_automated_users30 : ∀ n, n ≤ 2 ^ 30 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 28 n 32610000 ≤
-      ENNReal.ofReal ((987 / 1000 / 2 ^ 133 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.automated_users30 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 28 n 4960000 ≤
+      ENNReal.ofReal ((563 / 1000 / 2 ^ 148 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.automated_users30 hn
 
-/-- The bound `987 / 1000 / 2 ^ 133` on the largest covered fraction gives 133 bits among
+/-- The bound `563 / 1000 / 2 ^ 148` on the largest covered fraction gives 148 bits among
 `2^30` users. -/
-theorem givesBits_automated_users30 : GivesBits 30 (2 ^ 60 + 2 ^ 56) (987 / 1000 / 2 ^ 133) 133 := by
+theorem givesBits_automated_users30 : GivesBits 30 (2 ^ 60 + 2 ^ 56) (563 / 1000 / 2 ^ 148) 148 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the automated profile, at most `2^30` users: 133 bits.** -/
-theorem harith_automated_users30 : ∀ n, 1 ≤ n → n ≤ 2 ^ 30 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.automated.params)
-        (@hashCount Profile.automated.params) (ENNReal.ofReal ((987 / 1000 / 2 ^ 133 : ℚ) : ℝ)) +
-      ((usersCalls Profile.automated.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 133 :=
+/-- **The hypothesis `harith` for the automated profile, at most `2^30` users: 148 bits.** -/
+theorem harith_automated_users30 : ∀ n, 1 ≤ n → n ≤ 2 ^ 30 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.automated.params)
+        (@hashCount Profile.automated.params) (ENNReal.ofReal ((563 / 1000 / 2 ^ 148 : ℚ) : ℝ)) +
+      ((usersCalls Profile.automated.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 148 :=
   harith_of_givesBits Profile.automated (by norm_num) (by norm_num) givesBits_automated_users30
 
 /-- The largest covered fraction of the automated profile (`h = 28`, `2^28` kept FORS instances,
-`32610000` signatures) among at most `2^40` users is at most `932 / 1000 / 2 ^ 130`. -/
+`4960000` signatures) among at most `2^40` users is at most `837 / 1000 / 2 ^ 145`. -/
 theorem coverMax_automated_users40 : ∀ n, n ≤ 2 ^ 40 →
-    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 16) (a := 10)) 28 28 n 32610000 ≤
-      ENNReal.ofReal ((932 / 1000 / 2 ^ 130 : ℚ) : ℝ) :=
-  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_16_10_above Cover.Fors.automated_users40 hn
+    Cover.coverMax (leanSphincs.MultiUser.Fors.Covers (k := 17) (a := 10)) 28 28 n 4960000 ≤
+      ENNReal.ofReal ((837 / 1000 / 2 ^ 145 : ℚ) : ℝ) :=
+  fun _ hn => Fors.coverMax_le_users Cover.Fors.table_17_10_above Cover.Fors.automated_users40 hn
 
-/-- The bound `932 / 1000 / 2 ^ 130` on the largest covered fraction gives 130 bits among
+/-- The bound `837 / 1000 / 2 ^ 145` on the largest covered fraction gives 145 bits among
 `2^40` users. -/
-theorem givesBits_automated_users40 : GivesBits 40 (2 ^ 60 + 2 ^ 56) (932 / 1000 / 2 ^ 130) 130 := by
+theorem givesBits_automated_users40 : GivesBits 40 (2 ^ 60 + 2 ^ 56) (837 / 1000 / 2 ^ 145) 145 := by
   decide +kernel
 
-/-- **The hypothesis `harith` for the automated profile, at most `2^40` users: 130 bits.** -/
-theorem harith_automated_users40 : ∀ n, 1 ≤ n → n ≤ 2 ^ 40 → ∀ q, 829 ≤ q →
-    min 1 (forgeryBound n (q - 829 + @Security.verifierHashCalls Profile.automated.params)
-        (@hashCount Profile.automated.params) (ENNReal.ofReal ((932 / 1000 / 2 ^ 130 : ℚ) : ℝ)) +
-      ((usersCalls Profile.automated.params n (q - 829) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
-      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 130 :=
+/-- **The hypothesis `harith` for the automated profile, at most `2^40` users: 145 bits.** -/
+theorem harith_automated_users40 : ∀ n, 1 ≤ n → n ≤ 2 ^ 40 → ∀ q, 919 ≤ q →
+    min 1 (forgeryBound n (q - 919 + @Security.verifierHashCalls Profile.automated.params)
+        (@hashCount Profile.automated.params) (ENNReal.ofReal ((837 / 1000 / 2 ^ 145 : ℚ) : ℝ)) +
+      ((usersCalls Profile.automated.params n (q - 919) : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509) ≤
+      (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 145 :=
   harith_of_givesBits Profile.automated (by norm_num) (by norm_num) givesBits_automated_users40
 
 end leanSphincs.MultiUser.Core

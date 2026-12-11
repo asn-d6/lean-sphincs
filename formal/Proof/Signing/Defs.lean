@@ -63,9 +63,9 @@ def AllIn (A : Set HashInput) {α : Type} (oa : OracleComp TwoHash α) : Prop :=
 /-! ### Runs with the two random oracles -/
 
 attribute [local instance] Classical.propDecidable in
-/-- One for a search query, none for another. -/
+/-- The permutation calls of a search query, none for another. -/
 noncomputable def searchWeight : TwoHash.Domain → ℕ
-  | .inl x => if x ∈ searchClass then 1 else 0
+  | .inl x => if x ∈ searchClass then x.length / 136 + 1 else 0
   | .inr _ => 0
 
 /-- The scheme's hash calls answered by the two random oracles, from a cache. -/
@@ -128,10 +128,10 @@ def otsOpen (P : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafI
 /-- The share of digests whose index is not a kept instance: `1 - 2^(r - h)`. -/
 noncomputable def landFail : ℝ≥0∞ := 1 - ((2 : ℝ≥0∞) ^ (totalHeight - subtreeHeight))⁻¹
 
-/-- The words of 36 digits below 16 with digit sum 340. -/
-def codeWords : ℕ := 12971737023669964696945882972726250491320
+/-- The words of 40 digits below 16 with digit sum 375. -/
+def codeWords : ℕ := 724418366804487518629039186501598504944906880
 
-/-- The share of hash outputs whose digits do not sum to 340. -/
-noncomputable def encodeFail : ℝ≥0∞ := 1 - (codeWords : ℝ≥0∞) / 2 ^ 144
+/-- The share of hash outputs whose digits do not sum to 375. -/
+noncomputable def encodeFail : ℝ≥0∞ := 1 - (codeWords : ℝ≥0∞) / 2 ^ 160
 
 end leanSphincs.Signing

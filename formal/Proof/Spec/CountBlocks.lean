@@ -12,12 +12,12 @@ namespace leanSphincs.Spec
 
 /-- The permutation calls of key generation with `2^b` kept leaves. -/
 def keygenCalls (b : ℕ) : ℕ :=
-  1 + 2 ^ b * (5 + V * (W - 1) + 6) + (2 ^ b - 1) +
+  1 + 2 ^ b * (6 + V * (W - 1) + 7) + (2 ^ b - 1) +
     (if b < 18 then 1 + ((18 - b) * N - 1) / 136 + (18 - b) else 0)
 
 /-- The most permutation calls of one verification. -/
 def verifyCalls : ℕ :=
-  1 + (K * (A + 1) + 3) + 3 * (1 + (V * (W - 1) - T) + 6) + 28
+  2 + (K * (A + 1) + 3) + 3 * (1 + (V * (W - 1) - T) + 7) + 28
 
 /-! ### The monad of counts -/
 
@@ -357,7 +357,7 @@ theorem th_snd (P a x : Bytes) :
     (Gen.th (counted H) P a x).2 = (P ++ a ++ x).length / 136 + 1 := rfl
 
 /-- One call for a short input. -/
-theorem th_calls (P a x : Bytes) (hP : P.length = N) (ha : a.length = 22) (hx : x.length ≤ 95) :
+theorem th_calls (P a x : Bytes) (hP : P.length = N) (ha : a.length = 22) (hx : x.length ≤ 93) :
     (Gen.th (counted H) P a x).2 = 1 := by
   rw [th_snd, List.length_append, List.length_append, hP, ha]
   simp only [N]
@@ -401,14 +401,14 @@ theorem chain_calls (hH : H.Sized) (P : Bytes) (l t leaf i : ℕ) (v : Bytes) (s
   simpa using this
 
 theorem wotsSecrets_calls (P S : Bytes) (l t leaf : ℕ) (hP : P.length = N) (hS : S.length = 32) :
-    (Gen.wotsSecrets (counted H) P S l t leaf).2 = 5 :=
+    (Gen.wotsSecrets (counted H) P S l t leaf).2 = 6 :=
   secrets_calls H P S V _ hP hS (adrs_length ..)
 
 /-- A one-time public key: the secrets, the chains and the compression. -/
 theorem wotsPk_calls (hH : H.Sized) (P S : Bytes) (l t leaf : ℕ) (hP : P.length = N)
     (hS : S.length = 32) :
     (Gen.wotsPk (counted H) P S l t leaf).1.length = N ∧
-      (Gen.wotsPk (counted H) P S l t leaf).2 = 5 + V * (W - 1) + 6 := by
+      (Gen.wotsPk (counted H) P S l t leaf).2 = 6 + V * (W - 1) + 7 := by
   unfold Gen.wotsPk
   simp only [Counted.bind_fst, Counted.bind_snd]
   refine ⟨th_length H hH _ _ _, ?_⟩
@@ -471,7 +471,7 @@ theorem forsNode_calls (hH : H.Sized) (P : Bytes) (t leaf c : ℕ) (hP : P.lengt
     (Gen.forsNode (counted H) P t leaf c z i x).1.length = N ∧
       (Gen.forsNode (counted H) P t leaf c z i x).2 = 1 :=
   ⟨th_length H hH _ _ _, th_calls H _ _ _ hP (adrs_length ..) (by
-    have : 2 * N ≤ 95 := by decide
+    have : 2 * N ≤ 93 := by decide
     omega)⟩
 
 /-! ### Digits and digests -/
@@ -496,7 +496,7 @@ theorem digest_snd (R P root m : Bytes) :
 
 theorem digest_calls (R P root m : Bytes) (hR : R.length = N) (hP : P.length = N)
     (hroot : root.length = N) (hm : m.length = MSG_LEN) :
-    (Gen.digest (counted H) R P root m).2 = 1 := by
+    (Gen.digest (counted H) R P root m).2 = 2 := by
   rw [digest_snd, List.length_append, List.length_append, List.length_append, List.length_append,
     hR, hP, hroot, hm, FRAME_length]
   decide

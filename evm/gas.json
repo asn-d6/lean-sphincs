@@ -2,27 +2,27 @@
  "forge": "1.9.0",
  "solc": "0.8.39",
  "verifier": "LeanSphincs",
- "n": 18,
+ "n": 20,
  "layers": [
   18,
   5,
   5
  ],
  "fors": [
-  16,
+  17,
   10
  ],
  "wots": [
-  36,
+  40,
   16,
-  340
+  375
  ],
- "signature_bytes": 5646,
- "calldata_bytes": 5860,
- "hash_calls": 812,
- "execution_gas": 82952,
+ "signature_bytes": 6732,
+ "calldata_bytes": 6948,
+ "hash_calls": 898,
+ "execution_gas": 91089,
  "execution_gas_model": {
-  "base": 84644,
+  "base": 92934,
   "digit_costs": [
    0,
    0,
@@ -43,43 +43,43 @@
   ]
  },
  "execution_gas_of_each_vector": [
-  81977,
-  81919,
-  81867,
-  81858,
-  81949,
-  81982,
-  81879,
-  81962,
-  81845,
-  81807
+  89812,
+  89782,
+  89829,
+  89857,
+  89855,
+  89868,
+  89826,
+  89890,
+  89874,
+  89890
  ],
  "execution_gas_sample": {
   "signatures": 1000,
-  "least": 81714,
-  "mean": 81888,
-  "largest": 82070
+  "least": 89730,
+  "mean": 89904,
+  "largest": 90091
  },
  "execution_gas_of_invalid_digit_sums": {
   "counters": 65536,
   "of_each_layer": [
-   23759,
-   42656,
-   61589
+   25200,
+   46395,
+   67460
   ]
  },
- "verifier_sha256": "f12b0f0beafafae0b6d71f5877da4e96ccd5dbb5e083c8f817e3e257221bf50e",
- "test_sha256": "99dcd73810fea1e872decee78fec5b56ed32525eda7f4eb3f33c34e5305abcb7",
+ "verifier_sha256": "25d6bcf99749d91744a10fb0d6dfd30d5e3138aa68b25155bcb668473093cfdf",
+ "test_sha256": "492fe6c5c2c774149e2aa588ae9fc637feb3b9291ba949e3bd9ecf7081fbfa0b",
  "calldata_zero_bytes_of_each_vector": [
-  160,
-  170,
-  170,
-  159,
   163,
-  163,
-  168,
-  159,
+  173,
   166,
-  160
+  156,
+  166,
+  165,
+  165,
+  163,
+  180,
+  162
  ]
 }

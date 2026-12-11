@@ -254,18 +254,20 @@ theorem potMean_sequenceFin_of_some {x : HashInput} {u : HashOutput} {c : Cache}
       funext fun i ↦ Fin.cases rfl (fun _ ↦ rfl) i
     simp only [hf]
 
-/-- The digest on a cached input: `digestCalls` search queries and the cached answer. -/
+/-- The digest on a cached input: `digestCalls * digestCallCost` search queries and the cached answer. -/
 theorem potMean_messageDigest_of_some {P : PublicParameter} {root : Digest} {m : Message}
     {R : Randomness} {u : HashOutput} {c : Cache}
     (h : c (.inl (messageDigestInput P root m R)) = some u) (φ : β → ℝ≥0∞)
     (f : MessageDigest → OracleComp TwoHash β) :
     potMean z φ ((Concrete.messageDigest P root m R : OracleComp TwoHash MessageDigest) >>= f) c =
-      z ^ digestCalls * potMean z φ (f (truncateMessageDigest fun _ ↦ u)) c := by
-  have hw : searchWeight (.inl (messageDigestInput P root m R)) = 1 := by
-    simp [searchWeight, digestClass_subset_searchClass ⟨P, root, m, R, rfl⟩]
+      z ^ (digestCalls * digestCallCost) * potMean z φ (f (truncateMessageDigest fun _ ↦ u)) c := by
+  have hw : searchWeight (.inl (messageDigestInput P root m R)) = digestCallCost := by
+    rw [searchWeight, ite_eq_left (digestClass_subset_searchClass ⟨P, root, m, R, rfl⟩),
+      Security.messageDigestInput_length']
+    rfl
   have key := potMean_sequenceFin_of_some (z := z) h φ digestCalls
     (fun o ↦ f (truncateMessageDigest o))
-  rw [hw, mul_one] at key
+  rw [hw] at key
   unfold Concrete.messageDigest Concrete.messageDigestCall
   simp only [bind_assoc, pure_bind]
   exact key
@@ -431,12 +433,13 @@ theorem attempt_le (ρ ρ' S M V P : ℝ≥0∞) (hz : 1 ≤ z) (hρ : ρ' ≤ �
 `i` has mean at most `S i`, so the whole has mean at most the search's factor times the average of
 `S` over the kept indices. -/
 theorem potMean_search_bind_le {δ : Type} (φ : δ → ℝ≥0∞) {Mg V : ℝ≥0∞} (hz : 1 ≤ z)
-    (hg : (1 - landFail) * z + landFail * z * Mg ≤ Mg) (hg1 : z ≤ Mg)
+    (hg : (1 - landFail) * z ^ digestCallCost + landFail * z ^ digestCallCost * Mg ≤ Mg)
+    (hg1 : z ^ digestCallCost ≤ Mg)
     (inputs : ℕ → HashInput) (success : ℕ → Index → OracleComp TwoHash γ)
     (k : Option γ → OracleComp TwoHash δ) (Inv : Cache → Prop) (S : Index → ℝ≥0∞)
     (hS1 : 1 ≤ (∑ i ∈ Finset.univ.filter fun i : Index ↦ Landed i, S i) /
       ((Finset.univ.filter fun i : Index ↦ Landed i).card : ℝ≥0∞))
-    (hsearch : ∀ t, inputs t ∈ searchClass)
+    (hsearch : ∀ t, inputs t ∈ digestClass)
     (hinv : ∀ c t u, Inv c → Inv (c.cacheQuery (.inl (inputs t)) u))
     (hnone : ∀ c, Inv c → potMean z φ (k none) c ≤ V)
     (hsucc : ∀ t u c, Landed (Concrete.blockIndex u) → Inv c → c (.inl (inputs t)) = some u →
@@ -444,8 +447,9 @@ theorem potMean_search_bind_le {δ : Type} (φ : δ → ℝ≥0∞) {Mg V : ℝ�
     ∀ N t c, Inv c → (∀ s, t ≤ s → s < t + N → c (.inl (inputs s)) = none) →
       (∀ s s', t ≤ s → s < t + N → t ≤ s' → s' < t + N → inputs s = inputs s' → s = s') →
       potMean z φ (search inputs landDecode success N t >>= k) c ≤
-        (Mg + V * (landFail * z) ^ N) * ((∑ i ∈ Finset.univ.filter fun i : Index ↦ Landed i, S i) /
-          ((Finset.univ.filter fun i : Index ↦ Landed i).card : ℝ≥0∞)) := by
+        (Mg + V * (landFail * z ^ digestCallCost) ^ N) *
+          ((∑ i ∈ Finset.univ.filter fun i : Index ↦ Landed i, S i) /
+            ((Finset.univ.filter fun i : Index ↦ Landed i).card : ℝ≥0∞)) := by
   set A := (∑ i ∈ Finset.univ.filter fun i : Index ↦ Landed i, S i) /
     ((Finset.univ.filter fun i : Index ↦ Landed i).card : ℝ≥0∞)
   intro N
@@ -454,18 +458,22 @@ theorem potMean_search_bind_le {δ : Type} (φ : δ → ℝ≥0∞) {Mg V : ℝ�
     intro t c hc _ _
     rw [show search inputs landDecode success 0 t = pure none from rfl, pure_bind]
     calc potMean z φ (k none) c ≤ V := hnone c hc
-      _ ≤ Mg + V * (landFail * z) ^ 0 := by rw [pow_zero, mul_one]; exact le_add_self
+      _ ≤ Mg + V * (landFail * z ^ digestCallCost) ^ 0 := by rw [pow_zero, mul_one]; exact le_add_self
       _ ≤ _ := le_mul_of_one_le_right' hS1
   | succ N ih =>
     intro t c hc hfresh hinj
-    have hsw : searchWeight (.inl (inputs t)) = 1 := by simp [searchWeight, hsearch t]
+    have hsw : searchWeight (.inl (inputs t)) = digestCallCost := by
+      obtain ⟨P, root, m, R, h⟩ := hsearch t
+      rw [h, searchWeight, ite_eq_left (digestClass_subset_searchClass ⟨P, root, m, R, rfl⟩),
+        Security.messageDigestInput_length']
+      rfl
     rw [Signing.search, bind_assoc, show (Concrete.oracleHash (inputs t) : OracleComp TwoHash HashOutput) =
       liftM (TwoHash.query (.inl (inputs t))) from rfl, potMean_query_bind,
-      tsum_roRun_hash_of_none (hfresh t le_rfl (by omega)), hsw, pow_one]
+      tsum_roRun_hash_of_none (hfresh t le_rfl (by omega)), hsw]
     calc _ ≤ ∑' u, Pr{let v ← ($ᵗ (RoSpec HashOutput ShakeOutput).Range (.inl (inputs t)) :
             ProbComp ((RoSpec HashOutput ShakeOutput).Range (.inl (inputs t))))}[v = u] *
-          (z * if Landed (Concrete.blockIndex u) then S (Concrete.blockIndex u)
-            else (Mg + V * (landFail * z) ^ N) * A) := by
+          (z ^ digestCallCost * if Landed (Concrete.blockIndex u) then S (Concrete.blockIndex u)
+            else (Mg + V * (landFail * z ^ digestCallCost) ^ N) * A) := by
           refine tsum_le_tsum fun u ↦ mul_le_mul' le_rfl (mul_le_mul' le_rfl ?_)
           dsimp only
           by_cases hl : Landed (Concrete.blockIndex u)
@@ -482,16 +490,17 @@ theorem potMean_search_bind_le {δ : Type} (φ : δ → ℝ≥0∞) {Mg V : ℝ�
               omega
             rw [QueryCache.cacheQuery_of_ne _ _ hne]
             exact hfresh s (by omega) (by omega)
-      _ = z * (Completeness.failMass landDecode * ((Mg + V * (landFail * z) ^ N) * A) +
+      _ = z ^ digestCallCost *
+            (Completeness.failMass landDecode * ((Mg + V * (landFail * z ^ digestCallCost) ^ N) * A) +
             (1 - Completeness.failMass landDecode) * A) := by
           rw [tsum_uniform_hash, ← sum_landed, Finset.mul_sum]
           exact Finset.sum_congr rfl fun u _ ↦ by ring
-      _ = A * (Completeness.failMass landDecode * (z * (Mg + V * (landFail * z) ^ N)) +
-            (1 - Completeness.failMass landDecode) * (z * 1)) := by ring
-      _ ≤ A * (Mg + V * (landFail * z * (landFail * z) ^ N)) :=
-          mul_le_mul' le_rfl (attempt_le landFail _ 1 Mg V _ hz failMass_landDecode tsub_le_self
+      _ = A * (Completeness.failMass landDecode * (z ^ digestCallCost * (Mg + V * (landFail * z ^ digestCallCost) ^ N)) +
+            (1 - Completeness.failMass landDecode) * (z ^ digestCallCost * 1)) := by ring
+      _ ≤ A * (Mg + V * (landFail * z ^ digestCallCost * (landFail * z ^ digestCallCost) ^ N)) :=
+          mul_le_mul' le_rfl (attempt_le landFail _ 1 Mg V _ (one_le_pow₀ hz) failMass_landDecode tsub_le_self
             (by rw [mul_one]; exact hg1) (by rw [mul_one]; exact hg))
-      _ = (Mg + V * (landFail * z) ^ (N + 1)) * A := by rw [pow_succ']; ring
+      _ = (Mg + V * (landFail * z ^ digestCallCost) ^ (N + 1)) * A := by rw [pow_succ']; ring
 
 /-! ### One signature -/
 
@@ -528,7 +537,7 @@ theorem potMean_bind_pen {σ τ : Type} {V : ℝ≥0∞} (oa : OracleComp TwoHas
 
 /-- After a kept randomizer whose digest input is cached: the digest's search queries, then the FORS
 opening, averaged out, then the layers, which do not see the randomizer and digest entries. -/
-theorem potMean_signTail_le {V : ℝ≥0∞} (hz : 1 ≤ z) (sk : Seeded.SecretKey) (m : Message)
+theorem potMean_signTail_le {V : ℝ≥0∞} (_hz : 1 ≤ z) (sk : Seeded.SecretKey) (m : Message)
     (R : Randomness) (index : Index) {u : HashOutput} {c c' : Cache}
     (hu : c' (.inl (messageDigestInput sk.parameter sk.root m R)) = some u)
     (hagree : AgreeOn layerClass c' c) :
@@ -537,12 +546,9 @@ theorem potMean_signTail_le {V : ℝ≥0∞} (hz : 1 ≤ z) (sk : Seeded.SecretK
         potMean z (pen V) (Concrete.sequenceLayers (fun lay ↦
           Seeded.signLayer sk (Concrete.blockIndex u) lay) :
           OracleComp TwoHash (Option ((lay : Layer) → LayerSignature lay))) c := by
-  have hcost : 1 ≤ digestCallCost := by
-    unfold digestCallCost Cost.callCost
-    omega
   simp only [signTail]
   rw [potMean_messageDigest_of_some hu]
-  refine mul_le_mul' (pow_le_pow_right₀ hz (Nat.le_mul_of_pos_right _ hcost)) (le_of_eq ?_)
+  refine mul_le_mul' le_rfl (le_of_eq ?_)
   rw [Concrete.digestIndex_truncate]
   set layers := (Concrete.sequenceLayers (fun lay ↦ Seeded.signLayer sk (Concrete.blockIndex u) lay) :
     OracleComp TwoHash (Option ((lay : Layer) → LayerSignature lay)))
@@ -594,12 +600,14 @@ theorem one_le_landedAverage (f : Index → ℝ≥0∞) (hf : ∀ i, 1 ≤ f i) 
 search's factor, the digest's search queries, and the layers over a uniform kept index, from the same
 cache. -/
 theorem potMean_sign_le {Mg V : ℝ≥0∞} (hz : 1 ≤ z) (hV : 1 ≤ V)
-    (hg : (1 - landFail) * z + landFail * z * Mg ≤ Mg) (hg1 : z ≤ Mg)
+    (hg : (1 - landFail) * z ^ digestCallCost + landFail * z ^ digestCallCost * Mg ≤ Mg)
+    (hg1 : z ^ digestCallCost ≤ Mg)
     (sk : Seeded.SecretKey) (m : Message) (c : Cache)
     (hr : c (.inl (randomizerHashInput sk.prf sk.parameter m)) = none)
     (hd : ∀ R, c (.inl (messageDigestInput sk.parameter sk.root m R)) = none) :
     potMean z (pen V) (Seeded.sign sk m : OracleComp TwoHash (Option Signature)) c ≤
-      (Mg + V * (landFail * z) ^ digestAttemptLimit) * z ^ (digestCalls * digestCallCost) *
+      (Mg + V * (landFail * z ^ digestCallCost) ^ digestAttemptLimit) *
+        z ^ (digestCalls * digestCallCost) *
         ((∑ i ∈ Finset.univ.filter fun i : Index ↦ Landed i,
             potMean z (pen V) (Concrete.sequenceLayers (fun lay ↦ Seeded.signLayer sk i lay) :
               OracleComp TwoHash (Option ((lay : Layer) → LayerSignature lay))) c) /
@@ -631,14 +639,15 @@ theorem potMean_sign_le {Mg V : ℝ≥0∞} (hz : 1 ≤ z) (hV : 1 ≤ V)
           (.inl (randomizerHashInput sk.prf sk.parameter m)) :
           ProbComp ((RoSpec HashOutput ShakeOutput).Range
             (.inl (randomizerHashInput sk.prf sk.parameter m))))}[v = u] *
-        ((Mg + V * (landFail * z) ^ digestAttemptLimit) * ((∑ i ∈ L, S i) / (L.card : ℝ≥0∞))) := by
+        ((Mg + V * (landFail * z ^ digestCallCost) ^ digestAttemptLimit) *
+          ((∑ i ∈ L, S i) / (L.card : ℝ≥0∞))) := by
         refine tsum_le_tsum fun u ↦ mul_le_mul' le_rfl ?_
         rw [one_mul]
         dsimp only
         rw [signDigestLoop_eq_search]
         refine potMean_search_bind_le (pen V) hz hg hg1 _ _ (signTail sk m)
           (fun c' ↦ AgreeOn layerClass c' c) S hS1
-          (fun t ↦ digestClass_subset_searchClass (digestInputs_mem _ _ _ t))
+          (fun t ↦ digestInputs_mem _ _ _ t)
           (fun c' t u h ↦ h.cacheQuery_left
             (messageDigestInput_not_mem_layerClass _ _ _ _) u)
           (fun c' _ ↦ by rw [signTail, potMean_pure]; exact le_rfl)

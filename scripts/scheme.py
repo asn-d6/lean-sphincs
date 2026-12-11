@@ -22,16 +22,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # ---------------------------------------------------------------- the parameters, which formal/Scheme/Spec.lean defines
 # (formal/StatementsCheck.lean, which scripts/check.py writes, states them to Lean)
 
-N = 18            # bytes of a hash value
-BITS = 8 * N - 1  # the security level: formal/Statements/Security.lean bounds a forgery by q / 2^143
+N = 20            # bytes of a hash value
+BITS = 8 * N - 1  # the security level: formal/Statements/Security.lean bounds a forgery by q / 2^159
 LAYERS = (18, 5, 5)  # the heights of the layers, top first
 TOP, LOWER = LAYERS[0], LAYERS[1:]
 HEIGHT = sum(LAYERS)  # h: 2^h FORS instances
-FORS_TREES, FORS_HEIGHT = 16, 10
+FORS_TREES, FORS_HEIGHT = 17, 10
 MESSAGE = 36  # bytes of a message
-CHAINS, CHAIN_LENGTH, TARGET_SUM = 36, 16, 340
+CHAINS, CHAIN_LENGTH, TARGET_SUM = 40, 16, 375
 STANDARD, AUTOMATED = 10, 18  # the two pruning profiles: the signer keeps the first 2^b leaves of the top tree
-# the fewest chains that encode a hash value: 36 chains of 16 positions (4-bit digits) are 144 bits, the first 144
+# the fewest chains that encode a hash value: 40 chains of 16 positions (4-bit digits) are 160 bits, the first 160
 # of the 256 bits of the encoding hash
 assert CHAIN_LENGTH ** (CHAINS - 1) < 2 ** (8 * N) <= CHAIN_LENGTH**CHAINS
 
@@ -43,9 +43,9 @@ PROFILES = [
     dict(name="standard users", kept=STANDARD),
     dict(name="automated users", kept=AUTOMATED),
 ]
-# The signature limits proved in Lean at 143 bits, by profile (formal/Statements/Security.lean: the theorems
+# The signature limits proved in Lean at 159 bits, by profile (formal/Statements/Security.lean: the theorems
 # unforgeabilityStandardUsers and unforgeabilityAutomatedUsers); formal/StatementsCheck.lean, which scripts/check.py writes, states them to Lean.
-LIMITS = {STANDARD: 340_000, AUTOMATED: 32_610_000}
+LIMITS = {STANDARD: 68_500, AUTOMATED: 4_960_000}
 
 
 def reach(b):
@@ -83,7 +83,7 @@ ALPHA = n_sum(CHAINS, CHAIN_LENGTH, TARGET_SUM) / CHAIN_LENGTH**CHAINS  # a coun
 TRIES = 1 / ALPHA  # expected counters per WOTS+C signature
 
 STEP, NODE = call(N), call(2 * N)  # a chain step or FORS leaf; a node
-# One derivation: SHAKE256(P || ADRS || SK.seed), which absorbs 72 bytes in one permutation and gives its output in
+# One derivation: SHAKE256(P || ADRS || SK.seed), which absorbs 74 bytes in one permutation and gives its output in
 # blocks of 136 bytes, one more permutation for each block after the first.
 SEED = 32   # bytes of SK.seed
 DERIVE = cost(N + ADRS + SEED)
@@ -99,10 +99,10 @@ WOTS_DERIVE = derive(CHAINS)                         # the chain starts of a one
 FORS_TREE_DERIVE = derive(2**FORS_HEIGHT)            # the leaf secrets of one FORS tree: one call
 WOTS_PK = call(CHAINS * N)                           # the one-time public key, from its chain ends
 FRAME = 2 + 40  # 0x00, the length of the context, the context (40 bytes): FIPS 205's framing of the message
-RND_LENGTH = 32 + N + FRAME + MESSAGE     # PRF_msg over SK.prf || P || M' (128 bytes): the randomizer
-DIGEST_LENGTH = 3 * N + FRAME + MESSAGE   # the digest, R || P || root || M' (132 bytes)
+RND_LENGTH = 32 + N + FRAME + MESSAGE     # PRF_msg over SK.prf || P || M' (130 bytes): the randomizer
+DIGEST_LENGTH = 3 * N + FRAME + MESSAGE   # the digest, R || P || root || M' (138 bytes)
 RND, DIGEST = cost(RND_LENGTH), cost(DIGEST_LENGTH)
-KEYS = DERIVE            # P and SK.prf from SK.seed: one SHAKE256(tag || 0^6 || b || ADRS(type 9) || S), 50 bytes read; the kept subtree is the first 2^b top leaves
+KEYS = DERIVE            # P and SK.prf from SK.seed: one SHAKE256(tag || 0^8 || b || ADRS(type 9) || S), 52 bytes read; the kept subtree is the first 2^b top leaves
 ENCODING = call(N + 4)   # the WOTS+C encoding of what a one-time key signs, per counter
 ROOTS = call(FORS_TREES * N)  # T_k: the k FORS roots into the FORS key
 

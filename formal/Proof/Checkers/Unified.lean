@@ -339,7 +339,7 @@ def checkDeltaCand (D H b k a : ℕ) (envD : PoisEnvCert) (dc : DeltaCandCert) :
   decide (dc.cellIdx < envD.cells.length) &&
   decide (0 ≤ dc.pLo) &&
   decide (0 < wLo) &&
-  decide (1261 * wLo ≤ dc.z0) &&
+  decide (1561 * wLo ≤ dc.z0) &&
   decide (0 < dc.z0) &&
   decide (1 / (2 : ℚ) ^ 100 ≤ dc.rEff) &&
   decide (dc.rEff ≤ 1) &&
@@ -445,7 +445,7 @@ def checkInterval (D v H b k a N : ℕ) (envE envD : PoisEnvCert)
   -- `gNew` and `x * ν * landing * wbar * price` terms (divided by `2 * x * ν`)
   let meanP_mul := envE.meanPTot / (1 - envE.tail) + S * binE
   let meanC_mul := envE.meanCTot / (1 - envE.tail) + (k : ℚ) * S * binE
-  let gNewRat := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1261 else 0))
+  let gNewRat := (lwHi / 2) * (meanP_mul + meanC_mul * (if iv.useBellman then iv.bHi / 1561 else 0))
   let price2Rat := (uHi * lwHi / 2) * meanP_mul
   -- Common `probeFactor` / `wMinOf` lower bounds on `[xLo, xHi]`
   let pfLo := 1 - 1 / (S - (iv.xHi : ℚ))
@@ -508,7 +508,7 @@ def checkInterval (D v H b k a N : ℕ) (envE envD : PoisEnvCert)
   else
     let ccArg := ((iv.xHi : ℚ) * ((v + 1 : ℕ) : ℚ)) / (S - ((v + 1 : ℕ) : ℚ))
     let ccLo := 1 / expUp ccArg 4 64
-    let dcap := iv.bHi / 1261
+    let dcap := iv.bHi / 1561
     let sCap := iv.rCap * iv.bHi
     -- `bellmanDelta` lower bound on `envD.cells` using `dcap_x = min(deltaCap, x * sCap * ν)`!
     let okCands :=
