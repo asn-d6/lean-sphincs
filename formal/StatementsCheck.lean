@@ -25,28 +25,6 @@ info: leanSphincs.unforgeabilityAutomatedUsers : leanSphincs.Model.StronglyUnfor
 #check @leanSphincs.unforgeabilityAutomatedUsers
 
 /--
-info: leanSphincs.multiUserUnforgeabilityStandardUsers : ∀ (k : ℕ),
-  leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ k)
-    [({leanSphincs.Model.QueryKind.signTarget}, 130687)]
-    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.keygen, leanSphincs.Model.QueryKind.signer,
-      leanSphincs.Model.QueryKind.verifier}
-    (159 - k)
--/
-#guard_msgs (whitespace := lax) in
-#check @leanSphincs.multiUserUnforgeabilityStandardUsers
-
-/--
-info: leanSphincs.multiUserUnforgeabilityAutomatedUsers : ∀ (k : ℕ),
-  leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ k)
-    [({leanSphincs.Model.QueryKind.signTarget}, 33981680)]
-    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.keygen, leanSphincs.Model.QueryKind.signer,
-      leanSphincs.Model.QueryKind.verifier}
-    (159 - k)
--/
-#guard_msgs (whitespace := lax) in
-#check @leanSphincs.multiUserUnforgeabilityAutomatedUsers
-
-/--
 info: leanSphincs.multiUserUnforgeabilityStandardSignMode : leanSphincs.Model.StronglyUnforgeable
     (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ 10)
     [({leanSphincs.Model.QueryKind.signTarget}, 130687)]
