@@ -11,11 +11,11 @@ A stateless hash-based signature scheme for Ethereum, with a Lean 4 proof of its
 | ---------------- | ---------------------------------------------------------------------- |
 | Construction     | FORS `k=17, a=10` · hypertree `h=18+5+5` · WOTS+C `v=40, w=16, T=375`  |
 | Security         | 159-bit SUF-CMA (single-user), classical random permutation model      |
-| Signing limits   | 68,500 (standard) / 4,960,000 (automated) signing requests per key     |
+| Signing limits   | 89,600 (standard) / 6,930,000 (automated) signing requests per key     |
 | Signature        | 6,732 B                                                                |
 | Keys             | 40 B public key, 32 B secret seed                                      |
 | Message          | 40 B                                                                   |
-| EVM execution    | ≤ 91,089 gas, any input (warm call; +2,500 cold; 898 Keccak-256 calls) |
+| EVM execution    | ≤ 91,074 gas, any input (warm call; +2,500 cold; 898 Keccak-256 calls) |
 | EVM calldata     | 459,672 gas floor (after Glamsterdam; absorbs execution)               |
 
 A signing limit counts every signing request for the key of the forgery, including repeated requests and

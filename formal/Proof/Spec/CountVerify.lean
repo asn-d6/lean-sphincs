@@ -174,7 +174,7 @@ theorem verify_calls_le (H : Hashes Id) (hH : H.Sized) (pk m sig : Bytes) :
   have hP : (pk.take N).length = N := by rw [List.length_take, hpk]; omega
   have hroot : (pk.drop N).length = N := by rw [List.length_drop, hpk]; omega
   have hR : (sig.take N).length = N := by rw [List.length_take, hsig]; decide
-  have hn : verifyCalls = 2 + ((K * (A + 1) + 3) + ((1 + (V * (W - 1) - T) + 7 + 5) +
+  have hn : verifyCalls = 1 + ((K * (A + 1) + 3) + ((1 + (V * (W - 1) - T) + 7 + 5) +
       ((1 + (V * (W - 1) - T) + 7 + 5) + ((1 + (V * (W - 1) - T) + 7 + 18) + 0)))) := by decide
   rw [hn]
   refine verify_bind_le _ _ (fun d ↦ d.2.length = K) _ _

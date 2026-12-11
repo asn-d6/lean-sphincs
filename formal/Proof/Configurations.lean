@@ -243,12 +243,12 @@ counter and the 40 chain values, 804; the paths, `20 · 28 = 560`. -/
 theorem size_h28 (signature : Signature) : (serializeSignature signature).length = 6732 := by
   rw [signature_size, hH, hd, hk, ha, numChains_eq, hashBytes_eq]
 
-/-- An accepted verification costs 919 Keccak-f permutations, `2 + 17 · 11 + 3 + 3 · (1 + 225 + 7) + 28`: one
-per hash but 2 for the digest (142 bytes), 3 for the FORS key (382 bytes) and 7 for a WOTS+C public key (842 bytes). -/
+/-- An accepted verification costs 918 Keccak-f permutations, `1 + 17 · 11 + 3 + 3 · (1 + 225 + 7) + 28`: one
+per hash (the digest is 120 bytes) but 3 for the FORS key (382 bytes) and 7 for a WOTS+C public key (842 bytes). -/
 theorem keccak256_h28 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions f pk message signature = 919 := by
+    verifyCompressions f pk message signature = 918 := by
   rw [verification_compressions f pk message signature haccept, verifyCost, treeCost,
     digestCalls_of 1 hH hk ha (by intro B _ _; omega), hH, hd, hk, ha,
     verifierChainSteps_of_375, numChains_eq]

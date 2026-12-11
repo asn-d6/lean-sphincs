@@ -195,53 +195,26 @@ private theorem signDigestLoop_hashCost (sk : Seeded.SecretKey) (m : Message) :
     · exact signDigestLoop_hashCost sk m attempts _
     · exact isWeightBound_pure _ _ attempts
 
-/-- The number of ROM hash calls of `Seeded.sign` is at most `Cost.signCost - digestAttemptLimit`
-when `digestCallCost = 2`. -/
-private theorem sign_hashCost (hdc : Cost.digestCallCost = 2) (sk : Seeded.SecretKey) (m : Message) :
+/-- The number of ROM hash calls of `Seeded.sign` is at most `Cost.signCost`. -/
+private theorem sign_hashCost (sk : Seeded.SecretKey) (m : Message) :
     QueryCostAtMost (Seeded.sign sk m : OracleComp TwoHash (Option Signature))
-      (fun _ ↦ 1) (Cost.signCost - digestAttemptLimit) := by
-  have hbase : QueryCostAtMost (leanSphincs.deriveRandomizer sk.prf sk.parameter m :
-      OracleComp TwoHash Randomness) (fun _ ↦ 1) Cost.randomizerCost :=
-    queryCostAtMost_one_of_perm (by
-      unfold leanSphincs.deriveRandomizer
-      refine (Cost.CostAtMost.oracleHash _).bind (fun _ ↦ Cost.CostAtMost.pure _ 0) ?_
-      rw [Security.randomizerHashInput_length]
-      simp [Cost.randomizerCost])
-  unfold Seeded.sign Concrete.sequenceLayers
-  let tailCost := digestCalls * Cost.digestCallCost +
-    (forsTrees * Cost.treeOpenCost + ∑ lay : Layer, Cost.signLayerCost lay)
-  refine (hbase.bind (b := digestAttemptLimit + tailCost) fun base ↦
-    (signDigestLoop_hashCost sk m digestAttemptLimit base).bind (b := tailCost) fun found ↦ ?_).mono ?_
-  · rcases found with _ | ⟨r, _⟩
-    · exact isWeightBound_pure _ _ tailCost
-    · exact queryCostAtMost_one_of_perm
-        ((Cost.CostAtMost.messageDigest _ _ _ _).bind
-          (b := forsTrees * Cost.treeOpenCost + ∑ lay : Layer, Cost.signLayerCost lay) (fun _ ↦
-          (Cost.CostAtMost.forsOpen _ _ _ _).bind
-            (b := ∑ lay : Layer, Cost.signLayerCost lay) (fun _ ↦
-            (Cost.CostAtMost.sequenceDep _ Cost.signLayerCost fun lay ↦
-              Cost.CostAtMost.signLayer _ _ _).bind
-              (b := 0) (fun layers ↦ by rcases layers with _ | layers <;> exact Cost.CostAtMost.pure _ _)
-              (Nat.add_zero _).le) le_rfl) le_rfl)
-  · dsimp only [tailCost]
-    unfold Cost.signCost
-    rw [hdc]
-    omega
+      (fun _ ↦ 1) Cost.signCost :=
+  queryCostAtMost_one_of_perm (Cost.CostAtMost.sign sk m)
 
-private theorem romGame_seedRecovery_hashCalls (hdc : Cost.digestCallCost = 2)
+private theorem romGame_seedRecovery_hashCalls
     (main : PublicKey → OracleComp (HashWorld + SigningSpec) MasterSeed) (b₁ b₂ : ℕ)
     (h1 : ∀ pk, QueryCostAtMost (main pk) advHashCalls b₁)
     (h2 : ∀ pk, QueryCostAtMost (main pk) requestCalls b₂) :
     QueryCostAtMost (romGame shakePrefix seedRecoveryScheme main) hashCalls
-      (Cost.keygenCost + (b₁ + (Cost.signCost - digestAttemptLimit) * b₂) + Cost.keygenCost) := by
+      (Cost.keygenCost + (b₁ + Cost.signCost * b₂) + Cost.keygenCost) := by
   unfold romGame
-  set s := Cost.signCost - digestAttemptLimit
+  set s := Cost.signCost
   have hK : ∀ seed, QueryCostAtMost (simulateQ (hashW shakePrefix)
       (seedRecoveryScheme.keygen seed)) hashCalls Cost.keygenCost := fun seed ↦
     hashW_cost (queryCostAtMost_one_of_perm (Cost.CostAtMost.keygenFromSeed seed))
   have hs : ∀ sk m, QueryCostAtMost (simulateQ (hashW shakePrefix)
       (seedRecoveryScheme.sign sk m)) hashCalls s := fun sk m ↦
-    hashW_cost (sign_hashCost hdc sk m)
+    hashW_cost (sign_hashCost sk m)
   have hV : ∀ pk cand, QueryCostAtMost (simulateQ (hashW shakePrefix)
       (seedRecoveryScheme.verify pk cand)) hashCalls Cost.keygenCost := fun pk cand ↦ by
     simp only [seedRecoveryScheme, simulateQ_bind, simulateQ_pure]
@@ -279,9 +252,8 @@ private theorem romGame_seedRecovery_hashCalls (hdc : Cost.digestCallCost = 2)
 
 /-- In the RPM, an adversary in `plainSeedRecoveryGame rpmScheme` making at most `b₁` direct
 permutation calls and `b₂` signing requests on every path wins with probability at most
-`(2 · 2^64 + 35) · Q_hash / 2^320 + Q_perm² / 2^509`, where
-`Q_perm = 2 · keygenCost + b₁ + signCost · b₂` and
-`Q_hash = 2 · keygenCost + b₁ + (signCost - 2^32) · b₂`. -/
+`(2 · 2^64 + 35) · Q_perm / 2^320 + Q_perm² / 2^509`, where
+`Q_perm = 2 · keygenCost + b₁ + signCost · b₂`. -/
 theorem plainSeedRecoveryGame_rpm_le (hD : digestBits = 160) (hH : maxLayerHeight = 18)
     (hW : chainLength = 16)
     (main : PublicKey → OracleComp (RandomPermutationOracles + SigningSpec) MasterSeed)
@@ -290,12 +262,9 @@ theorem plainSeedRecoveryGame_rpm_le (hD : digestBits = 160) (hH : maxLayerHeigh
     (h2 : ∀ pk, QueryCostAtMost (main pk) signingRequests b₂) :
     Pr{let b ← runWithRandomPermutation (plainSeedRecoveryGame rpmScheme main)}[b = true] ≤
       ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) *
-          (Cost.keygenCost + (b₁ + (Cost.signCost - digestAttemptLimit) * b₂) + Cost.keygenCost : ℕ) /
+          (Cost.keygenCost + (b₁ + Cost.signCost * b₂) + Cost.keygenCost : ℕ) /
           2 ^ 320 +
         ((Cost.keygenCost + (b₁ + Cost.signCost * b₂) + Cost.keygenCost : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 509 := by
-  have hdc : Cost.digestCallCost = 2 := by
-    unfold Cost.digestCallCost leanSphincs.Cost.callCost
-    rw [hashBytes_eq]
   rw [plainSeedRecoveryGame_eq_withWin, rpmScheme_seedRecoveryWithWin]
   have hK : ∀ seed, QueryCostAtMost (seedRecoverySchemeOverPermutation.generateKeys seed)
       permutationCallCost Cost.keygenCost := fun seed ↦ by
@@ -322,11 +291,11 @@ theorem plainSeedRecoveryGame_rpm_le (hD : digestBits = 160) (hH : maxLayerHeigh
   have hQ := forgeryGameWithWin_cost seedRecoverySchemeOverPermutation main hK hs hV h1 h2
   obtain ⟨hstep, -⟩ := forgeryGame_le_rom keccakReading shakeXofReading seedRecoveryScheme main _ hQ
   refine hstep.trans (add_le_add ?_ le_rfl)
-  have hhash := romGame_seedRecovery_hashCalls hdc (romAdvOf keccakReading shakeXofReading main) b₁ b₂
+  have hhash := romGame_seedRecovery_hashCalls (romAdvOf keccakReading shakeXofReading main) b₁ b₂
     (fun pk ↦ romAdvOf_advHashCalls keccakReading shakeXofReading main b₁ pk (h1 pk))
     (fun pk ↦ romAdvOf_requestCalls keccakReading shakeXofReading main b₂ pk (h2 pk))
   have hbound : SeedGame.QueryBound ⟨romAdvOf keccakReading shakeXofReading main⟩
-      (Cost.keygenCost + (b₁ + (Cost.signCost - digestAttemptLimit) * b₂) + Cost.keygenCost) := by
+      (Cost.keygenCost + (b₁ + Cost.signCost * b₂) + Cost.keygenCost) := by
     intro r hr
     rw [← romExperiment_seedRecovery_eq] at hr
     unfold romExperiment at hr

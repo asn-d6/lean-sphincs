@@ -43,9 +43,9 @@ omit [Params] in
 /-- A certificate for `T` search queries over `N + 1` signatures, with room `2^-180` for the transfer. -/
 def CertificateN (ρg ρc : ℝ≥0∞) (T N : ℕ) : Prop :=
   ∃ z Mg Mc : ℝ≥0∞, 1 ≤ z ∧ z ≠ ⊤ ∧
-    (1 - ρg) * z ^ 2 + ρg * z ^ 2 * Mg ≤ Mg ∧ z ^ 2 ≤ Mg ∧
+    (1 - ρg) * z + ρg * z * Mg ≤ Mg ∧ z ≤ Mg ∧
     (1 - ρc) * z + ρc * z * Mc ≤ Mc ∧ z ≤ Mc ∧
-    ((N + 1 : ℕ) : ℝ≥0∞) * ((Mg + z ^ (T + 1) * (ρg * z ^ 2) ^ 2 ^ 32) * z ^ 2 *
+    ((N + 1 : ℕ) : ℝ≥0∞) * ((Mg + z ^ (T + 1) * (ρg * z) ^ 2 ^ 32) * z *
         (Mc + z ^ (T + 1) * (ρc * z) ^ 2 ^ 32) ^ 3 / z ^ (T + 1)) + (2 : ℝ≥0∞)⁻¹ ^ 180 ≤
       (2 : ℝ≥0∞)⁻¹ ^ 160
 

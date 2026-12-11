@@ -16,7 +16,7 @@ The injectivity and separation lemmas of the inputs are in `Proof/Scheme/Domains
 `HashDomain.InRange`).
 
 This file adds the classification of Keccak-256 inputs by their length: a tweakable input is
-`n + 22` bytes and its payload, the randomizer input `n + 114` bytes, the digest input `3 n + 82`
+`n + 22` bytes and its payload, the randomizer input `n + 92` bytes, the digest input `3 n + 60`
 bytes. The payload of an honest tweakable hash at an address has the length `honestLength` of the
 address's type; with it, a tweakable input is neither a randomizer input nor a digest input.
 -/
@@ -39,13 +39,12 @@ def honestLength : HashDomain → ℕ
   | .forsNode .. => 2 * hashBytes
   | .forsRoots .. => hashBytes * forsTrees
 
-/-- No honest payload has the length of the tail of a randomizer input (`92` bytes) or of a digest
-input (`100` bytes). -/
+/-- No honest payload has the length of the tail of a randomizer input (`70` bytes) or of a digest
+input (`78` bytes). -/
 theorem honestLength_ne (dom : HashDomain) :
-    honestLength dom ≠ 92 ∧ honestLength dom ≠ 100 := by
+    honestLength dom ≠ 70 ∧ honestLength dom ≠ 78 := by
   have hn := hashBytes_eq
   have hnc := numChains_eq
-  have hkf := Params.forsTrees_ne_five
   cases dom <;> simp only [honestLength, hn, hnc] <;> omega
 
 /-- A tweakable input with an honest payload is not a randomizer input. -/

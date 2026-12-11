@@ -20,7 +20,7 @@ Reviewing `Statements/` and `Model/` shows that there is a scheme with the prope
 - `multiUserUnforgeabilityStandardUsers` and `multiUserUnforgeabilityAutomatedUsers` (`Statements/Security.lean`):
   strong unforgeability for up to `2^k` users, at `159 − k` bits (see [`SECURITYMODEL.md`](SECURITYMODEL.md)).
 - `multiUserUnforgeabilityStandardSignMode` and `multiUserUnforgeabilityAutomatedSignMode` (`Statements/Security.lean`):
-  strong unforgeability for up to `2^10`, `2^20`, `2^30` and `2^40` users, at 142 to 156 bits by a tight proof (see
+  strong unforgeability for up to `2^10`, `2^20`, `2^30` and `2^40` users, at 140 to 155 bits by a tight proof (see
   [`SECURITYMODEL.md`](SECURITYMODEL.md)).
 - `correctness` (`Statements/Correctness.lean`): for a seed and a message, the signer returns a valid signature, except
   with negligible probability.
@@ -55,7 +55,7 @@ The build also runs `AxiomsCheck.lean` (the theorems, and every module `leanSphi
 are stated with are the ones written there) and the known answers of `Tests/`.
 
 `python3 scripts/certificates.py regen` regenerates every certificate file in `Proof/Certificates/H28/`
-(`B28` at 4,960,000 signatures, `B20` at 68,500 signatures including its tail heavy cover) and
+(`B28` at 6,930,000 signatures, `B20` at 89,600 signatures including its tail heavy cover) and
 `Proof/LifetimesH28.lean`, byte for byte, overwriting only the files it writes (requires Python 3.12 or later
 and `numpy`; accepts `[ROOT]` and `--jobs N`).
 

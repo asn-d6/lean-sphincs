@@ -104,7 +104,7 @@ theorem fcnt_search_succ {β γ : Type} (inputs : ℕ → HashInput) (decode : H
   | some v => exact congrArg _ (fcnt_map f T _ _)
 
 theorem searchWeight_of_mem_digest {x : HashInput} (h : x ∈ Signing.digestClass) :
-    Signing.searchWeight (.inl x) = 2 := by
+    Signing.searchWeight (.inl x) = 1 := by
   rw [Signing.searchWeight, ite_eq_left (Signing.digestClass_subset_searchClass h),
     Signing.length_of_mem_digestClass h]
 
@@ -250,7 +250,7 @@ theorem signTries_le_of (H : Hashes Id) (sk : SecretKey) (m R' : Bytes) (idx : �
     (h1 : ∀ s M, Gen.signLayer H sk idx 0 M0 = some (s, M) → M = M1)
     (h2 : ∀ s M, Gen.signLayer H sk idx 1 M1 = some (s, M) → M = M2) :
     signTries H sk m ≤
-      2 * randomizerTries H sk m ATTEMPTS (toNat ((H.keccak256 (sk.prf ++ sk.P ++ FRAME ++ m)).take N)) +
+      randomizerTries H sk m ATTEMPTS (toNat ((H.keccak256 (sk.prf ++ sk.P ++ FRAME ++ m)).take N)) +
         (layerTries H sk idx 0 M0 + layerTries H sk idx 1 M1 + layerTries H sk idx 2 M2) := by
   unfold signTries
   simp only [sign_bind_id]
@@ -275,7 +275,7 @@ theorem signTries_le_sum (hH : Agree H T) (sk : Seeded.SecretKey) (msg : Message
     (hloop : signDigestLoop (m := Id) sk msg digestAttemptLimit
       (deriveRandomizer (m := Id) sk.prf sk.parameter msg) = some (r, i)) :
     signTries H (encSecretKey Par.b sk) (encMessage msg) ≤
-      2 * randomizerTries H (encSecretKey Par.b sk) (bytesLE 40 msg) ATTEMPTS
+      randomizerTries H (encSecretKey Par.b sk) (bytesLE 40 msg) ATTEMPTS
           (toNat ((H.keccak256 (bytesLE 32 sk.prf ++ bytesLE hashBytes sk.parameter ++ FRAME ++
             bytesLE 40 msg)).take N)) +
         ∑ lay : Layer, counterTries H (bytesLE hashBytes sk.parameter) (layerAddress lay)
@@ -367,7 +367,7 @@ variable [Par] (f : QueryImpl HashSpec Id) (T : HashInput → ShakeOutput) {H : 
 theorem randomizerTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (sk : Seeded.SecretKey)
     (msg : Message) (R0 : Randomness) {γ : Type} (success : ℕ → Index → OracleComp TwoHash γ) :
     ∀ n t Rn : ℕ, BitVec.ofNat digestBits Rn = R0 + BitVec.ofNat digestBits t →
-      2 * randomizerTries H (encSecretKey Par.b sk) (bytesLE 40 msg) n Rn ≤
+      randomizerTries H (encSecretKey Par.b sk) (bytesLE 40 msg) n Rn ≤
         fcnt f T (Signing.search (Signing.digestInputs sk msg R0) Signing.landDecode success n t)
   | 0, _, _, _ => Nat.zero_le _
   | n + 1, t, Rn, hR => by

@@ -345,35 +345,22 @@ theorem seedRecoveryResistant (p : Profile) :
     have hH : maxLayerHeight = 18 := by cases p <;> rfl
     have hW : chainLength = 16 := by cases p <;> rfl
     have hKcost : Rpm.Cost.keygenCost ≤ keygenCalls p.b := by cases p <;> decide +kernel
-    have hScost : Rpm.Cost.signCost ≤ 21_474_991_624 := by cases p <;> decide +kernel
-    have hShcost : Rpm.Cost.signCost - digestAttemptLimit ≤ 17_180_024_328 := by
-      cases p <;> decide +kernel
+    have hScost : Rpm.Cost.signCost ≤ 17_180_024_328 := by cases p <;> decide +kernel
     set b₁ := q - keygenCalls p.b
     set b₂ := (q - keygenCalls p.b) / 76663
-    set Qh := Rpm.Cost.keygenCost + (b₁ + (Rpm.Cost.signCost - digestAttemptLimit) * b₂) +
-      Rpm.Cost.keygenCost
     set Qp := Rpm.Cost.keygenCost + (b₁ + Rpm.Cost.signCost * b₂) + Rpm.Cost.keygenCost
     have hmul : 76663 * b₂ ≤ q - keygenCalls p.b := Nat.mul_div_le _ _
-    have hQh : Qh ≤ 224_100 * q := by
-      have hs : (Rpm.Cost.signCost - digestAttemptLimit) * b₂ ≤ 224_098 * (q - keygenCalls p.b) := by
-        calc (Rpm.Cost.signCost - digestAttemptLimit) * b₂
-            ≤ 17_180_024_328 * b₂ := Nat.mul_le_mul_right b₂ hShcost
+    have hQh : Qp ≤ 224_100 * q := by
+      have hs : Rpm.Cost.signCost * b₂ ≤ 224_098 * (q - keygenCalls p.b) := by
+        calc Rpm.Cost.signCost * b₂
+            ≤ 17_180_024_328 * b₂ := Nat.mul_le_mul_right b₂ hScost
           _ ≤ (224_098 * 76663) * b₂ := Nat.mul_le_mul_right b₂ (by decide)
           _ = 224_098 * (76663 * b₂) := by ring
           _ ≤ 224_098 * (q - keygenCalls p.b) := Nat.mul_le_mul_left 224_098 hmul
-      have hs' : (Rpm.Cost.signCost - digestAttemptLimit) * b₂ ≤ 224_098 * q :=
+      have hs' : Rpm.Cost.signCost * b₂ ≤ 224_098 * q :=
         hs.trans (Nat.mul_le_mul_left 224_098 (Nat.sub_le _ _))
       omega
-    have hQp : Qp ≤ 280_124 * q := by
-      have hs : Rpm.Cost.signCost * b₂ ≤ 280_122 * (q - keygenCalls p.b) := by
-        calc Rpm.Cost.signCost * b₂
-            ≤ 21_474_991_624 * b₂ := Nat.mul_le_mul_right b₂ hScost
-          _ ≤ (280_122 * 76663) * b₂ := Nat.mul_le_mul_right b₂ (by decide)
-          _ = 280_122 * (76663 * b₂) := by ring
-          _ ≤ 280_122 * (q - keygenCalls p.b) := Nat.mul_le_mul_left 280_122 hmul
-      have hs' : Rpm.Cost.signCost * b₂ ≤ 280_122 * q :=
-        hs.trans (Nat.mul_le_mul_left 280_122 (Nat.sub_le _ _))
-      omega
+    have hQp : Qp ≤ 280_124 * q := hQh.trans (Nat.mul_le_mul_right q (by decide))
     have hstep1 := hle hKq
     have hstep2 := (encoding p).seedRecovery encPublicKey_injective
       (fun pk ↦ truncate (oneKeySeedAdversary adversary pk) b₁ b₂)

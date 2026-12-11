@@ -17,7 +17,7 @@ def keygenCalls (b : ℕ) : ℕ :=
 
 /-- The most permutation calls of one verification. -/
 def verifyCalls : ℕ :=
-  2 + (K * (A + 1) + 3) + 3 * (1 + (V * (W - 1) - T) + 7) + 28
+  1 + (K * (A + 1) + 3) + 3 * (1 + (V * (W - 1) - T) + 7) + 28
 
 /-! ### The monad of counts -/
 
@@ -110,7 +110,7 @@ theorem adrs_length (l t ty kp w2 w3 : ℕ) : (adrs l t ty kp w2 w3).length = 22
 
 theorem TAG_length : TAG.length = 11 := by decide +kernel
 
-theorem FRAME_length : FRAME.length = 42 := by decide +kernel
+theorem FRAME_length : FRAME.length = 20 := by decide +kernel
 
 /-- The number of chunks of a list of `c` chunks. -/
 theorem chunks_length (c n : ℕ) (hn : 0 < n) (l : Bytes) (hl : l.length = c * n) :
@@ -496,7 +496,7 @@ theorem digest_snd (R P root m : Bytes) :
 
 theorem digest_calls (R P root m : Bytes) (hR : R.length = N) (hP : P.length = N)
     (hroot : root.length = N) (hm : m.length = MSG_LEN) :
-    (Gen.digest (counted H) R P root m).2 = 2 := by
+    (Gen.digest (counted H) R P root m).2 = 1 := by
   rw [digest_snd, List.length_append, List.length_append, List.length_append, List.length_append,
     hR, hP, hroot, hm, FRAME_length]
   decide

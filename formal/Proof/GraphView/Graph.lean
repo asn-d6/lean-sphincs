@@ -43,11 +43,11 @@ theorem flatMap_digests_length (values : List Digest) :
       simp only [List.flatMap_cons, List.length_append, bytesLE_length, ih, List.length_cons]
       ring
 
-/-- A canonical payload has `1`, `2`, `v = 40`, or `k ≠ 5` hash values: never the `2 n + 60 = 100`
+/-- A canonical payload has `1`, `2`, `v = 40`, or `k` hash values: never the `2 n + 38 = 78`
 bytes of a digest call. -/
 theorem canonicalPayload_ne (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
     (ftsSecret : ForsSecrets) (labels : CanonicalGraphLabels) (position : Position) :
-    ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE hashBytes)).length ≠ 2 * hashBytes + 60 := by
+    ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE hashBytes)).length ≠ 2 * hashBytes + 38 := by
   rw [flatMap_digests_length, hashBytes_eq]
   have hnc := numChains_eq
   have hkf := Params.forsTrees_ne_five

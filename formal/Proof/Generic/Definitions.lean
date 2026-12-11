@@ -26,12 +26,12 @@ bits of the kept instances (`idx < 2^r`); `k` FORS trees of height `a`; `v = 40`
   from the bottom (1 byte) ‖ tree (8) ‖ type (1) ‖ key pair (4) ‖ `word2` (4) ‖ `word3` (4). Types:
   `WOTS_HASH = 0`, `WOTS_PK = 1`, `TREE = 2`, `FORS_TREE = 3`, `FORS_ROOTS = 4`, `WOTS_PRF = 5`,
   `FORS_PRF = 6`, `WOTS_ENC = 7`, `SURROGATE = 8`, `KEYS = 9`.
-* Message frame: `M' = 0x00 ‖ 0x28 ‖ ctx ‖ m`, 82 bytes: the 40-byte context `messageContext` and
+* Message frame: `M' = 0x00 ‖ 0x12 ‖ ctx ‖ m`, 60 bytes: the 18-byte context `messageContext` and
   the 40-byte message.
-* Digest: the first `DIGEST_BYTES` bytes of `Keccak256(R ‖ P ‖ root ‖ M')` (142 bytes), in FIPS 205's
+* Digest: the first `DIGEST_BYTES` bytes of `Keccak256(R ‖ P ‖ root ‖ M')` (120 bytes), in FIPS 205's
   order: the `k` leaf indices of `a` bits, most significant bit first, then the tree and the leaf of
   the bottom layer, big-endian.
-* Randomizer: `R0` is the first `n` bytes of `Keccak256(SK.prf ‖ P ‖ M')` (134 bytes); the signer
+* Randomizer: `R0` is the first `n` bytes of `Keccak256(SK.prf ‖ P ‖ M')` (112 bytes); the signer
   tries `R0, R0 + 1, …` until the index is a kept instance.
 * Secrets: `SHAKE256(P ‖ ADRS ‖ S)` (74 bytes), one call per WOTS+C key (`n v` bytes: chain `c` starts
   at bytes `n c .. n c + n - 1`), one per FORS tree (`n 2^a` bytes), one for the surrogates of a pruned
@@ -421,23 +421,22 @@ def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
 context. -/
 def seedTag : HashInput := [108, 101, 97, 110, 83, 80, 72, 73, 78, 67, 83]
 
-/-- The context of a message: the 40 ASCII bytes of `leanSPHINCS:n20:h5.5.18:k17a10w16v40T375`. -/
+/-- The context of a message: the 18 ASCII bytes of `leanSPHINCS:5+5+18`. -/
 def messageContext : HashInput :=
-  seedTag ++ [58, 110, 50, 48, 58, 104, 53, 46, 53, 46, 49, 56, 58, 107, 49, 55, 97, 49, 48,
-    119, 49, 54, 118, 52, 48, 84, 51, 55, 53]
+  seedTag ++ [58, 53, 43, 53, 43, 49, 56]
 
-/-- `M' = 0x00 ‖ 0x28 ‖ ctx ‖ m`, FIPS 205's framing of the message under the context:
-2 + 40 + 40 = 82 bytes. -/
+/-- `M' = 0x00 ‖ 0x12 ‖ ctx ‖ m`, FIPS 205's framing of the message under the context:
+2 + 18 + 40 = 60 bytes. -/
 def framedMessage (message : Message) : HashInput :=
-  [0, 40] ++ messageContext ++ bytesLE 40 message
+  [0, 18] ++ messageContext ++ bytesLE 40 message
 
-/-- `SK.prf ‖ P ‖ M'`, 134 bytes: the input of the randomizer (FIPS 205's `PRF_msg` with
+/-- `SK.prf ‖ P ‖ M'`, 112 bytes: the input of the randomizer (FIPS 205's `PRF_msg` with
 `opt_rand = P`). -/
 def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) : HashInput :=
   bytesLE 32 prf ++ bytesLE hashBytes parameter ++ framedMessage message
 
-/-- `R ‖ P ‖ root ‖ M'`, 142 bytes: the input of the digest (FIPS 205's `H_msg`). `R` is serialized
+/-- `R ‖ P ‖ root ‖ M'`, 120 bytes: the input of the digest (FIPS 205's `H_msg`). `R` is serialized
 most significant byte first. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) : HashInput :=

@@ -14,7 +14,7 @@ namespace leanSphincs.Security.Unified
 
 open leanSphincs.Base.H0 leanSphincs.Security.H0
 
-/-- A big-count cell `(n6, n7, n8, n9)`. -/
+/-- A big-count cell `(n5, n6, n7, n8)`. -/
 abbrev UCell := ℕ × ℕ × ℕ × ℕ
 
 def cellSumQ (c : UCell) : ℕ := c.1 + c.2.1 + c.2.2.1 + c.2.2.2
@@ -111,15 +111,15 @@ structure PoisEnvCert where
 
 /-- Precomputed per-cell conditional mean upper/lower bounds. -/
 def cellMeanHi (D H b k a var : ℕ) (env : PoisEnvCert) (c : UCell) : ℚ :=
-  let sm := ((List.range 6).map fun n => (env.pW.getD n 0 / env.pSmLo) * varM1Hi D H k a var n).sum
-  (c.1 : ℚ) * varM1Hi D H k a var 6 + (c.2.1 : ℚ) * varM1Hi D H k a var 7 +
-    (c.2.2.1 : ℚ) * varM1Hi D H k a var 8 + (c.2.2.2 : ℚ) * varM1Hi D H k a var 9 +
+  let sm := ((List.range 5).map fun n => (env.pW.getD n 0 / env.pSmLo) * varM1Hi D H k a var n).sum
+  (c.1 : ℚ) * varM1Hi D H k a var 5 + (c.2.1 : ℚ) * varM1Hi D H k a var 6 +
+    (c.2.2.1 : ℚ) * varM1Hi D H k a var 7 + (c.2.2.2 : ℚ) * varM1Hi D H k a var 8 +
     ((2 ^ b - cellSumQ c : ℕ) : ℚ) * sm
 
 def cellMeanLo (D H b k a var : ℕ) (env : PoisEnvCert) (c : UCell) : ℚ :=
-  let sm := ((List.range 6).map fun n => (env.pWLo.getD n 0 / env.pSmHi) * varM1Lo D H k a var n).sum
-  (c.1 : ℚ) * varM1Lo D H k a var 6 + (c.2.1 : ℚ) * varM1Lo D H k a var 7 +
-    (c.2.2.1 : ℚ) * varM1Lo D H k a var 8 + (c.2.2.2 : ℚ) * varM1Lo D H k a var 9 +
+  let sm := ((List.range 5).map fun n => (env.pWLo.getD n 0 / env.pSmHi) * varM1Lo D H k a var n).sum
+  (c.1 : ℚ) * varM1Lo D H k a var 5 + (c.2.1 : ℚ) * varM1Lo D H k a var 6 +
+    (c.2.2.1 : ℚ) * varM1Lo D H k a var 7 + (c.2.2.2 : ℚ) * varM1Lo D H k a var 8 +
     ((2 ^ b - cellSumQ c : ℕ) : ℚ) * sm
 
 /-- Verify a `PoisEnvCert`. -/
@@ -160,8 +160,8 @@ def checkPoisEnv (D H b k a N : ℕ) (env : PoisEnvCert) : Bool :=
   ((List.range 9).all fun n =>
     decide (((n + 1 : ℕ) : ℚ) * env.pWLo.getD (n + 1) 0 ≤ env.pWLo.getD n 0 * env.mu)) &&
   -- Small-count probability sum
-  decide (((List.range 6).map fun n => env.pW.getD n 0).sum ≤ env.pSmHi) &&
-  decide (env.pSmLo ≤ ((List.range 6).map fun n => env.pWLo.getD n 0).sum) &&
+  decide (((List.range 5).map fun n => env.pW.getD n 0).sum ≤ env.pSmHi) &&
+  decide (env.pSmLo ≤ ((List.range 5).map fun n => env.pWLo.getD n 0).sum) &&
   decide (0 < env.pSmLo) &&
   decide (env.pSmHi ≤ 1) &&
   -- Cells distinctness and probability bounds
@@ -171,11 +171,11 @@ def checkPoisEnv (D H b k a N : ℕ) (env : PoisEnvCert) : Bool :=
   ((List.range env.cells.length).all fun i =>
     let c := env.cells.getD i (0, 0, 0, 0)
     let cnt : ℚ := (cellCountQ (2 ^ b) c : ℚ)
-    let pHi := cnt * env.pW.getD 6 0 ^ c.1 * env.pW.getD 7 0 ^ c.2.1 *
-      env.pW.getD 8 0 ^ c.2.2.1 * env.pW.getD 9 0 ^ c.2.2.2 *
+    let pHi := cnt * env.pW.getD 5 0 ^ c.1 * env.pW.getD 6 0 ^ c.2.1 *
+      env.pW.getD 7 0 ^ c.2.2.1 * env.pW.getD 8 0 ^ c.2.2.2 *
       powUpQ 128 env.pSmHi (2 ^ b - cellSumQ c)
-    let pLo := cnt * env.pWLo.getD 6 0 ^ c.1 * env.pWLo.getD 7 0 ^ c.2.1 *
-      env.pWLo.getD 8 0 ^ c.2.2.1 * env.pWLo.getD 9 0 ^ c.2.2.2 *
+    let pLo := cnt * env.pWLo.getD 5 0 ^ c.1 * env.pWLo.getD 6 0 ^ c.2.1 *
+      env.pWLo.getD 7 0 ^ c.2.2.1 * env.pWLo.getD 8 0 ^ c.2.2.2 *
       powLoQ 128 env.pSmLo (2 ^ b - cellSumQ c)
     decide (cellSumQ c ≤ 2 ^ b) &&
     decide (0 ≤ env.cellPLo.getD i 0) &&
@@ -257,23 +257,23 @@ def checkChernoff (D H b k a var : ℕ) (env : PoisEnvCert) (c : UCell) (thr : �
     let okArgs :=
       decide (0 < ch.t) &&
       decide (0 ≤ thr) &&
-      ((List.range 6).all fun n => decide (ch.t * varMax D H k a var n < (2 : ℚ) ^ ch.sM)) &&
+      ((List.range 5).all fun n => decide (ch.t * varMax D H k a var n < (2 : ℚ) ^ ch.sM)) &&
       (if var = 0 then
-        (c.1 = 0 || decide (ch.t * (lawY k 6 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM)) &&
-        (c.2.1 = 0 || decide (ch.t * (lawY k 7 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM)) &&
-        (c.2.2.1 = 0 || decide (ch.t * (lawY k 8 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM)) &&
-        (c.2.2.2 = 0 || decide (ch.t * (lawY k 9 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM))
+        (c.1 = 0 || decide (ch.t * (lawY k 5 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM)) &&
+        (c.2.1 = 0 || decide (ch.t * (lawY k 6 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM)) &&
+        (c.2.2.1 = 0 || decide (ch.t * (lawY k 7 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM)) &&
+        (c.2.2.2 = 0 || decide (ch.t * (lawY k 8 0 0 : ℚ) * sc < (2 : ℚ) ^ ch.sM))
       else
-        (c.1 = 0 || decide (ch.t * varMax D H k a var 6 < (2 : ℚ) ^ ch.sM)) &&
-        (c.2.1 = 0 || decide (ch.t * varMax D H k a var 7 < (2 : ℚ) ^ ch.sM)) &&
-        (c.2.2.1 = 0 || decide (ch.t * varMax D H k a var 8 < (2 : ℚ) ^ ch.sM)) &&
-        (c.2.2.2 = 0 || decide (ch.t * varMax D H k a var 9 < (2 : ℚ) ^ ch.sM)))
-    let smEx := ((List.range 6).map fun n =>
+        (c.1 = 0 || decide (ch.t * varMax D H k a var 5 < (2 : ℚ) ^ ch.sM)) &&
+        (c.2.1 = 0 || decide (ch.t * varMax D H k a var 6 < (2 : ℚ) ^ ch.sM)) &&
+        (c.2.2.1 = 0 || decide (ch.t * varMax D H k a var 7 < (2 : ℚ) ^ ch.sM)) &&
+        (c.2.2.2 = 0 || decide (ch.t * varMax D H k a var 8 < (2 : ℚ) ^ ch.sM)))
+    let smEx := ((List.range 5).map fun n =>
       (env.pW.getD n 0 / env.pSmLo) * quadPosExcess D H k a var n ch.sM ch.t).sum
-    let b6 := if var = 0 then classLawPosMGF D H k a 6 ch.sM ch.t else 1 + quadPosExcess D H k a var 6 ch.sM ch.t
-    let b7 := if var = 0 then classLawPosMGF D H k a 7 ch.sM ch.t else 1 + quadPosExcess D H k a var 7 ch.sM ch.t
-    let b8 := if var = 0 then classLawPosMGF D H k a 8 ch.sM ch.t else 1 + quadPosExcess D H k a var 8 ch.sM ch.t
-    let b9 := if var = 0 then classLawPosMGF D H k a 9 ch.sM ch.t else 1 + quadPosExcess D H k a var 9 ch.sM ch.t
+    let b6 := if var = 0 then classLawPosMGF D H k a 5 ch.sM ch.t else 1 + quadPosExcess D H k a var 5 ch.sM ch.t
+    let b7 := if var = 0 then classLawPosMGF D H k a 6 ch.sM ch.t else 1 + quadPosExcess D H k a var 6 ch.sM ch.t
+    let b8 := if var = 0 then classLawPosMGF D H k a 7 ch.sM ch.t else 1 + quadPosExcess D H k a var 7 ch.sM ch.t
+    let b9 := if var = 0 then classLawPosMGF D H k a 8 ch.sM ch.t else 1 + quadPosExcess D H k a var 8 ch.sM ch.t
     let mgfProd :=
       (if c.1 = 0 then 1 else ch.m6 ^ c.1) *
       (if c.2.1 = 0 then 1 else ch.m7 ^ c.2.1) *
@@ -292,12 +292,12 @@ def checkChernoff (D H b k a var : ℕ) (env : PoisEnvCert) (c : UCell) (thr : �
     else
       decide (mgfProd ≤ ch.val * expLow (ch.t * thr) ch.jE 64)
   else if ch.mode = 2 && isHinge then
-    let smDef := ((List.range 6).map fun n =>
+    let smDef := ((List.range 5).map fun n =>
       (env.pWLo.getD n 0 / env.pSmHi) * quadNegDeficit D H k a var n ch.t).sum
-    let b6 := if var = 0 then classLawNegMGF D H k a 6 ch.jE ch.t else 1 - quadNegDeficit D H k a var 6 ch.t
-    let b7 := if var = 0 then classLawNegMGF D H k a 7 ch.jE ch.t else 1 - quadNegDeficit D H k a var 7 ch.t
-    let b8 := if var = 0 then classLawNegMGF D H k a 8 ch.jE ch.t else 1 - quadNegDeficit D H k a var 8 ch.t
-    let b9 := if var = 0 then classLawNegMGF D H k a 9 ch.jE ch.t else 1 - quadNegDeficit D H k a var 9 ch.t
+    let b6 := if var = 0 then classLawNegMGF D H k a 5 ch.jE ch.t else 1 - quadNegDeficit D H k a var 5 ch.t
+    let b7 := if var = 0 then classLawNegMGF D H k a 6 ch.jE ch.t else 1 - quadNegDeficit D H k a var 6 ch.t
+    let b8 := if var = 0 then classLawNegMGF D H k a 7 ch.jE ch.t else 1 - quadNegDeficit D H k a var 7 ch.t
+    let b9 := if var = 0 then classLawNegMGF D H k a 8 ch.jE ch.t else 1 - quadNegDeficit D H k a var 8 ch.t
     let mgfProd :=
       (if c.1 = 0 then 1 else ch.m6 ^ c.1) *
       (if c.2.1 = 0 then 1 else ch.m7 ^ c.2.1) *

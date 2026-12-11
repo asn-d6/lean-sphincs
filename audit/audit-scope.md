@@ -24,7 +24,7 @@ The audit aims to answer, with evidence, the following questions.
 
 1. Is the signature scheme (its syntax, functionality, properties and limitations) a good fit for
    the intended use, transaction signing on Ethereum? This includes the stateless signature limits
-   (68,500 signatures for standard users and 4,960,000 for automated users), which the
+   (89,600 signatures for standard users and 6,930,000 for automated users), which the
    application must enforce.
 2. Is the security game in Lean a correct instantiation of strong unforgeability under chosen-message
    attacks (SUF-CMA)?

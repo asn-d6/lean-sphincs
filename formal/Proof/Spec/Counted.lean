@@ -48,11 +48,11 @@ def counterTries (H : Hashes Id) (P : Bytes) (layer tree leaf : ℕ) (M : Bytes)
 def layerTries (H : Hashes Id) (sk : SecretKey) (index layer : ℕ) (M : Bytes) : ℕ :=
   counterTries H sk.P layer (position index layer).1 (position index layer).2 M ATTEMPTS 0
 
-/-- The permutation calls of the four searches of one signature (of those it reaches): 2 per
+/-- The permutation calls of the four searches of one signature (of those it reaches): 1 per
 randomizer attempt and 1 per counter attempt. -/
 def signTries (H : Hashes Id) (sk : SecretKey) (m : Bytes) : ℕ := Id.run do
   let o ← H.keccak256 (sk.prf ++ sk.P ++ FRAME ++ m)
-  let tries := 2 * randomizerTries H sk m ATTEMPTS (toNat (o.take N))
+  let tries := randomizerTries H sk m ATTEMPTS (toNat (o.take N))
   let some (_, index, indices) ← Gen.randomizer H sk m ATTEMPTS (toNat (o.take N)) | pure tries
   let (M, _) ← Gen.forsSign H sk.P sk.S (position index 0).1 (position index 0).2 indices
   let tries := tries + layerTries H sk index 0 M

@@ -79,10 +79,10 @@ theorem wotsSign_calls_le (H : Hashes Id) (hH : H.Sized) (P S : Bytes) (layer tr
       hlen', sum_map_getD, hsum]
     omega
 
-/-- The randomizer search makes two calls per attempt. -/
+/-- The randomizer search makes one call per attempt. -/
 theorem randomizer_calls (H : Hashes Id) (sk : SecretKey) (m : Bytes) (hP : sk.P.length = N)
     (hroot : sk.root.length = N) (hm : m.length = MSG_LEN) : ∀ attempts R : ℕ,
-    (Gen.randomizer (counted H) sk m attempts R).2 = 2 * randomizerTries H sk m attempts R := by
+    (Gen.randomizer (counted H) sk m attempts R).2 = randomizerTries H sk m attempts R := by
   intro attempts
   induction attempts with
   | zero => intro R; rfl
@@ -98,7 +98,6 @@ theorem randomizer_calls (H : Hashes Id) (sk : SecretKey) (m : Bytes) (hP : sk.P
     by_cases h : (position index 2).2 < 2 ^ sk.b
     · simp only [h, ↓reduceIte, Counted.pure_snd]
     · simp only [h, ↓reduceIte, ih]
-      omega
 
 /-- The randomizer search returns `K` FORS indices. -/
 theorem randomizer_some (H : Hashes Id) (sk : SecretKey) (m : Bytes) :

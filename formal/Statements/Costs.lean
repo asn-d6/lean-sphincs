@@ -20,28 +20,28 @@ open Model
 open scoped ENNReal
 
 /-- The standard profile: key generation makes at most 628,746 calls of `π` and a verification at
-most 919. -/
-theorem fixedCostsStandardUsers : CostsAtMost (Spec.scheme .standard) 628_746 919 :=
+most 918. -/
+theorem fixedCostsStandardUsers : CostsAtMost (Spec.scheme .standard) 628_746 918 :=
   Spec.costsAtMost .standard
 
 /-- The automated profile: key generation makes at most 160,956,416 calls of `π` and a verification
-at most 919. -/
-theorem fixedCostsAutomatedUsers : CostsAtMost (Spec.scheme .automated) 160_956_416 919 :=
+at most 918. -/
+theorem fixedCostsAutomatedUsers : CostsAtMost (Spec.scheme .automated) 160_956_416 918 :=
   Spec.costsAtMost .automated
 
 /-- The standard profile: for a message an adversary chooses after at most `q` calls of `π` and
-`π⁻¹` and at most 68,500 signatures, the signer returns a signature within 353,698 calls of `π`,
+`π⁻¹` and at most 89,600 signatures, the signer returns a signature within 353,936 calls of `π`,
 except with probability `(q + 1) · 2^-160`. -/
 theorem signingCostStandardUsers :
-    SignsWithin (Spec.scheme .standard) (maxSignings := 68_500) (calls := 353_698)
+    SignsWithin (Spec.scheme .standard) (maxSignings := 89_600) (calls := 353_936)
       (failure := fun q ↦ ((q : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ 160) :=
   Signing.specScheme_signsWithin_standard
 
 /-- The automated profile: for a message an adversary chooses after at most `q` calls of `π` and
-`π⁻¹` and at most 4,960,000 signatures, the signer returns a signature within 361,941 calls of `π`,
+`π⁻¹` and at most 6,930,000 signatures, the signer returns a signature within 362,628 calls of `π`,
 except with probability `(q + 1) · 2^-160`. -/
 theorem signingCostAutomatedUsers :
-    SignsWithin (Spec.scheme .automated) (maxSignings := 4_960_000) (calls := 361_941)
+    SignsWithin (Spec.scheme .automated) (maxSignings := 6_930_000) (calls := 362_628)
       (failure := fun q ↦ ((q : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ 160) :=
   Signing.specScheme_signsWithin_automated
 

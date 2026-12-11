@@ -58,14 +58,14 @@ def Profile.b : Profile → ℕ
 
 /-- The signatures a key may make. -/
 def Profile.limit : Profile → ℕ
-  | .standard => 68_500
-  | .automated => 4_960_000
+  | .standard => 89_600
+  | .automated => 6_930_000
 
 def TAG : Bytes := "leanSPHINCS".toUTF8.toList
-/-- The context of a message, 40 bytes: the parameter set. -/
-def CONTEXT : Bytes := "leanSPHINCS:n20:h5.5.18:k17a10w16v40T375".toUTF8.toList
+/-- The context of a message, 18 bytes: the parameter set. -/
+def CONTEXT : Bytes := "leanSPHINCS:5+5+18".toUTF8.toList
 /-- FIPS 205's framing of a message under a context: `0x00 ‖ len(CONTEXT) ‖ CONTEXT`. -/
-def FRAME : Bytes := [0x00, 0x28] ++ CONTEXT
+def FRAME : Bytes := [0x00, 0x12] ++ CONTEXT
 
 /-! ### Address types: 0 to 6 are FIPS 205's -/
 
