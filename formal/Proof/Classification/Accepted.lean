@@ -417,7 +417,7 @@ variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
   (seed : MasterSeed) (labels : CanonicalGraphLabels)
 
 theorem active_hit (position : Position) (hactive : PrunedGraph.active position)
-    (payload : HashInput) (hlen : payload.length ≠ 2 * hashBytes + 56)
+    (payload : HashInput) (hlen : payload.length ≠ 2 * hashBytes + 60)
     (hne : tweakableHashInput parameter position.domain payload ≠
       canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
         position labels)
@@ -444,7 +444,7 @@ theorem leafOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
       targets parameter (graphTable f parameter seed labels) input := by
   obtain ⟨endpoints, hne, hmem, hout⟩ := h
   refine ⟨_, hmem, active_hit f parameter seed labels (.leaf lay tree leaf) hactive _
-    (by rw [leafPayload, Short.flatMap_bytes_length]; exact hashBytes_mul_ne _) ?_ ?_⟩
+    (by rw [leafPayload, Short.flatMap_bytes_length]; exact hashBytes_mul_ne (by rw [numChains_eq]; omega)) ?_ ?_⟩
   · rw [leaf_input f parameter seed labels hconsistent lay tree leaf hactive]
     intro heq
     exact hne (tweakableInput_injective heq).2.2
@@ -473,7 +473,7 @@ theorem chainOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
 
 theorem active_hit' (position : Position) (hactive : PrunedGraph.active position)
     (input : HashInput) (hdom : ∃ payload, input = tweakableHashInput parameter position.domain payload)
-    (hlen : input.length ≠ 3 * hashBytes + 78)
+    (hlen : input.length ≠ 3 * hashBytes + 82)
     (hne : input ≠ canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
         position labels)
     (hout : truncateHash (f input) = truncateHash (labels position)) :
@@ -515,7 +515,7 @@ theorem forsException_hit (index : Index) (leaves : FTree → FLeaf) (opening : 
       exact hout
   · refine ⟨_, Fors.rootsInput_mem f parameter index leaves opening,
       active_hit' f parameter seed labels (.froots index) trivial _ ⟨_, rfl⟩
-        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; have := hashBytes_mul_ne forsTrees; omega) ?_ ?_⟩
+        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; have := hashBytes_mul_ne Params.forsTrees_ne_five; omega) ?_ ?_⟩
     · rw [froots_input_canonical f parameter seed labels hconsistent index]
       exact hroots.input_ne
     · rw [froots_value f parameter seed labels hconsistent index]

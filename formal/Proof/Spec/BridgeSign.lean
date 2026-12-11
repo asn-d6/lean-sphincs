@@ -609,7 +609,7 @@ theorem sign_messageDigestBits : messageDigestBits = 208 := by
 
 theorem sign_context : CONTEXT = messageContext := by decide +kernel
 
-theorem sign_frame (msg : Message) : FRAME ++ bytesLE 36 msg = framedMessage msg := by
+theorem sign_frame (msg : Message) : FRAME ++ bytesLE 40 msg = framedMessage msg := by
   rw [framedMessage, FRAME, sign_context]
 
 /-- The digest of the proofs is cut from one call. -/
@@ -646,11 +646,11 @@ theorem sign_digestInt (o : HashOutput) (s c : ℕ) (h : s + c ≤ 26) :
 /-- The index and the FORS leaves of a digest. -/
 theorem sign_digest_bridge (hH : Agree H T) (P : PublicParameter) (root : Digest) (msg : Message)
     (r : Randomness) :
-    Gen.digest H (bytesBE hashBytes r) (bytesLE hashBytes P) (bytesLE hashBytes root) (bytesLE 36 msg) =
+    Gen.digest H (bytesBE hashBytes r) (bytesLE hashBytes P) (bytesLE hashBytes root) (bytesLE 40 msg) =
       ((digestIndex (messageDigest (m := Id) P root msg r)).val,
         List.ofFn fun κ : FTree ↦ (digestLeaves (messageDigest (m := Id) P root msg r) κ).val) := by
   have hin : bytesBE hashBytes r ++ bytesLE hashBytes P ++ bytesLE hashBytes root ++ FRAME ++
-      bytesLE 36 msg = messageDigestInput P root msg r := by
+      bytesLE 40 msg = messageDigestInput P root msg r := by
     rw [messageDigestInput, ← sign_frame, List.append_assoc]
   unfold Gen.digest
   simp only [sign_bind_id, sign_pure_id]
@@ -730,7 +730,7 @@ theorem sign_signDigestLoop_some (sk : Seeded.SecretKey) (msg : Message) :
 /-- The two randomizer searches make the same attempts. -/
 theorem sign_randomizer_bridge (hH : Agree H T) (sk : Seeded.SecretKey) (msg : Message) :
     ∀ attempts R : ℕ,
-      Gen.randomizer H (encSecretKey Par.b sk) (bytesLE 36 msg) attempts R =
+      Gen.randomizer H (encSecretKey Par.b sk) (bytesLE 40 msg) attempts R =
         Option.map (fun ri : Randomness × Index ↦ (bytesBE hashBytes ri.1, ri.2.val,
             List.ofFn fun κ : FTree ↦
               (digestLeaves (messageDigest (m := Id) sk.parameter sk.root msg ri.1) κ).val))
@@ -745,10 +745,10 @@ theorem sign_randomizer_bridge (hH : Agree H T) (sk : Seeded.SecretKey) (msg : M
     simp only [sign_bind_id, sign_pure_id]
     rw [hbe]
     show (match Gen.digest H (bytesBE hashBytes (BitVec.ofNat digestBits R))
-        (bytesLE hashBytes sk.parameter) (bytesLE hashBytes sk.root) (bytesLE 36 msg) with
+        (bytesLE hashBytes sk.parameter) (bytesLE hashBytes sk.root) (bytesLE 40 msg) with
       | (index, indices) => if (position index 2).2 < 2 ^ Par.b then
           some (bytesBE hashBytes (BitVec.ofNat digestBits R), index, indices)
-        else Gen.randomizer H (encSecretKey Par.b sk) (bytesLE 36 msg) attempts
+        else Gen.randomizer H (encSecretKey Par.b sk) (bytesLE 40 msg) attempts
           ((R + 1) % 2 ^ (8 * N))) = _
     rw [hd]
     by_cases hl : Landed (digestIndex (messageDigest (m := Id) sk.parameter sk.root msg
@@ -1500,7 +1500,7 @@ theorem sign_base (o : HashOutput) :
 theorem sign_randomizer_some (hH : Agree H T) (sk : Seeded.SecretKey) (msg : Message)
     (attempts R : ℕ) (r : Randomness) (i : Index)
     (h : signDigestLoop (m := Id) sk msg attempts (BitVec.ofNat digestBits R) = some (r, i)) :
-    Gen.randomizer H (encSecretKey Par.b sk) (bytesLE 36 msg) attempts R =
+    Gen.randomizer H (encSecretKey Par.b sk) (bytesLE 40 msg) attempts R =
       some (bytesBE hashBytes r, i.val, List.ofFn fun κ : FTree ↦
         (digestLeaves (messageDigest (m := Id) sk.parameter sk.root msg r) κ).val) := by
   rw [sign_randomizer_bridge hH, h]
@@ -1510,10 +1510,10 @@ theorem sign_randomizer_some (hH : Agree H T) (sk : Seeded.SecretKey) (msg : Mes
 theorem sign_bridge_par (hH : Agree H T) (sk : Seeded.SecretKey) (msg : Message) :
     Gen.sign H (encSecretKey Par.b sk) (encMessage msg) =
       Option.map encSignature (Seeded.sign (m := Id) sk msg) := by
-  have hm : (encMessage msg).length = MSG_LEN := sign_length_bytesLE 36 msg
+  have hm : (encMessage msg).length = MSG_LEN := sign_length_bytesLE 40 msg
   have hin : (encSecretKey Par.b sk).prf ++ (encSecretKey Par.b sk).P ++ FRAME ++ encMessage msg =
       randomizerHashInput sk.prf sk.parameter msg := by
-    show bytesLE 32 sk.prf ++ bytesLE hashBytes sk.parameter ++ FRAME ++ bytesLE 36 msg = _
+    show bytesLE 32 sk.prf ++ bytesLE hashBytes sk.parameter ++ FRAME ++ bytesLE 40 msg = _
     rw [randomizerHashInput, ← sign_frame, List.append_assoc]
   have hbase : BitVec.ofNat digestBits (toNat (List.take N (H.keccak256
       ((encSecretKey Par.b sk).prf ++ (encSecretKey Par.b sk).P ++ FRAME ++ encMessage msg)))) =

@@ -31,7 +31,7 @@ abbrev Cache := QueryCache (RoSpec HashOutput ShakeOutput)
 /-- The inputs of the tweakable hashes other than the encoding, on whole hash values. -/
 def tweakClass : Set HashInput :=
   {x | ∃ (P : PublicParameter) (d : HashDomain) (p : HashInput) (k : ℕ),
-    (∀ lay tree leaf, d ≠ .encoding lay tree leaf) ∧ p.length = hashBytes * k ∧
+    (∀ lay tree leaf, d ≠ .encoding lay tree leaf) ∧ k ≠ 5 ∧ p.length = hashBytes * k ∧
       x = tweakableHashInput P d p}
 
 def randomizerClass : Set HashInput :=

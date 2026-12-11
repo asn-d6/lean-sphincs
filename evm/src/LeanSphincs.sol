@@ -4,8 +4,8 @@ pragma solidity 0.8.39;
 
 /// Verifies a 6732-byte signature. `P` and `root` are the halves of the public key, 20 bytes each, at the start of
 /// their words: the 12 bytes after them must be zero, or the signature is rejected.
-/// The message m is 36 bytes: `m0` its bytes 0 to 31, `m1` its bytes 32 to 35 at the start of their word, whose
-/// 28 low bytes must be zero, or the signature is rejected.
+/// The message m is 40 bytes: `m0` its bytes 0 to 31, `m1` its bytes 32 to 39 at the start of their word, whose
+/// 24 low bytes must be zero, or the signature is rejected.
 contract LeanSphincs {
     function verify(bytes32 P, bytes32 root, bytes32 m0, bytes32 m1, bytes calldata sig) external pure returns (bool) {
         assembly {
@@ -615,7 +615,7 @@ contract LeanSphincs {
 
             if iszero(eq(sig.length, 6732)) { mstore(0, 0) return(0, 32) }
             let p := sig.offset
-            // the digest: keccak256(R | P | root | 0x00 | 40 | context | m), m the 36 bytes of m0 and m1's first 4
+            // the digest: keccak256(R | P | root | 0x00 | 40 | context | m), m the 40 bytes of m0 and m1's first 8
             mstore(0x00, calldataload(p))
             mstore(0x14, P)
             mstore(0x28, root)
@@ -623,7 +623,7 @@ contract LeanSphincs {
             mstore(0x46, 0x4e43533a6e32303a68352e352e31383a6b313761313077313676343054333735)
             mstore(0x66, m0)
             mstore(0x86, m1)
-            let d0 := keccak256(0, 0x8a)
+            let d0 := keccak256(0, 0x8e)
             mstore(0x00, P)
             let tree := and(shr(56, d0), 0x7fffff)
             let leaf := and(shr(48, d0), 0x1f)
@@ -663,7 +663,7 @@ contract LeanSphincs {
             lay := or(or(tail, 0x2000000000000000000000000000000000000000000), shl(104, tree))
             let w2 := wots(h, add(p, 5568), or(lay, shl(64, leaf)))
             h := path18(w2, leaf, add(p, 6372), or(lay, 0x2000000000000000000000000))
-            mstore(0, and(eq(and(h, 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000), root), iszero(or(shl(160, P), shl(32, m1)))))
+            mstore(0, and(eq(and(h, 0xffffffffffffffffffffffffffffffffffffffff000000000000000000000000), root), iszero(or(shl(160, P), shl(64, m1)))))
             return(0, 32)
         }
     }

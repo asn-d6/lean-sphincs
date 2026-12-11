@@ -851,7 +851,7 @@ example : @leanSphincs.Params.numChains leanSphincs.automatedUsersKey = 40 := rf
 example : @leanSphincs.Params.winternitzBits leanSphincs.automatedUsersKey = 4 := rfl
 example : @leanSphincs.Params.targetSum leanSphincs.automatedUsersKey = 375 := rfl
 
-example : leanSphincs.messageBits = 288 := rfl
+example : leanSphincs.messageBits = 320 := rfl
 
 /-! ## Signature size, verification and key generation at the two keys
 

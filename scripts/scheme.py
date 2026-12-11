@@ -28,7 +28,7 @@ LAYERS = (18, 5, 5)  # the heights of the layers, top first
 TOP, LOWER = LAYERS[0], LAYERS[1:]
 HEIGHT = sum(LAYERS)  # h: 2^h FORS instances
 FORS_TREES, FORS_HEIGHT = 17, 10
-MESSAGE = 36  # bytes of a message
+MESSAGE = 40  # bytes of a message
 CHAINS, CHAIN_LENGTH, TARGET_SUM = 40, 16, 375
 STANDARD, AUTOMATED = 10, 18  # the two pruning profiles: the signer keeps the first 2^b leaves of the top tree
 # the fewest chains that encode a hash value: 40 chains of 16 positions (4-bit digits) are 160 bits, the first 160
@@ -99,8 +99,8 @@ WOTS_DERIVE = derive(CHAINS)                         # the chain starts of a one
 FORS_TREE_DERIVE = derive(2**FORS_HEIGHT)            # the leaf secrets of one FORS tree: one call
 WOTS_PK = call(CHAINS * N)                           # the one-time public key, from its chain ends
 FRAME = 2 + 40  # 0x00, the length of the context, the context (40 bytes): FIPS 205's framing of the message
-RND_LENGTH = 32 + N + FRAME + MESSAGE     # PRF_msg over SK.prf || P || M' (130 bytes): the randomizer
-DIGEST_LENGTH = 3 * N + FRAME + MESSAGE   # the digest, R || P || root || M' (138 bytes)
+RND_LENGTH = 32 + N + FRAME + MESSAGE     # PRF_msg over SK.prf || P || M' (134 bytes): the randomizer
+DIGEST_LENGTH = 3 * N + FRAME + MESSAGE   # the digest, R || P || root || M' (142 bytes)
 RND, DIGEST = cost(RND_LENGTH), cost(DIGEST_LENGTH)
 KEYS = DERIVE            # P and SK.prf from SK.seed: one SHAKE256(tag || 0^8 || b || ADRS(type 9) || S), 52 bytes read; the kept subtree is the first 2^b top leaves
 ENCODING = call(N + 4)   # the WOTS+C encoding of what a one-time key signs, per counter
@@ -155,7 +155,7 @@ def sign(b):
 
 # ---------------------------------------------------------------- the EVM
 
-# verify(bytes32 P, bytes32 root, bytes32 m0, bytes32 m1, bytes sig): selector, P, root, the 36-byte message in two
+# verify(bytes32 P, bytes32 root, bytes32 m0, bytes32 m1, bytes sig): selector, P, root, the 40-byte message in two
 # words (m1 left-aligned), offset, length; then the signature, padded to 32 bytes
 CALLDATA_HEAD = 4 + 32 + 32 + 32 + 32 + 32 + 32
 CALLDATA = CALLDATA_HEAD + -(-SIZE // 32) * 32

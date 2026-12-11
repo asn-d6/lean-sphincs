@@ -38,7 +38,7 @@ def V : ℕ := 40
 def W : ℕ := 16
 def T : ℕ := 375
 /-- The bytes of a message. -/
-def MSG_LEN : ℕ := 36
+def MSG_LEN : ℕ := 40
 /-- The bytes of a signature: 6,732. -/
 def SIG : ℕ := N + K * (A + 1) * N + (LAYERS.map fun h ↦ 4 + V * N + h * N).sum
 /-- Each search of the signer (the randomizer and the counter of each of the three WOTS+C signatures)

@@ -16,26 +16,26 @@ and on bytes; `Proof/Spec/` bridges the two.
 The scheme over its two hashes, Keccak-256 and SHAKE256 read as an extendable-output function.
 `Concrete` is the verifier; `Seeded` is key generation and signing from the seed `S`.
 
-Notation: `n = hashBytes = 18`; `h = totalHeight`, the index bits, in `d = numLayers` layers numbered
+Notation: `n = hashBytes = 20`; `h = totalHeight`, the index bits, in `d = numLayers` layers numbered
 from the top; `b`, the height of the kept subtree of the top layer; `r = subtreeHeight`, the index
-bits of the kept instances (`idx < 2^r`); `k` FORS trees of height `a`; `v = 36` chains of length
-`w = 16` (4 bits per digit) with digit sum `T = 340`.
+bits of the kept instances (`idx < 2^r`); `k` FORS trees of height `a`; `v = 40` chains of length
+`w = 16` (4 bits per digit) with digit sum `T = 375`.
 
 * Tweakable hash: the first `n` bytes of `Keccak256(P ‖ ADRS ‖ payload)`.
 * Address `ADRS`, 22 bytes, every field big-endian (FIPS 205's compressed address): layer counted
   from the bottom (1 byte) ‖ tree (8) ‖ type (1) ‖ key pair (4) ‖ `word2` (4) ‖ `word3` (4). Types:
   `WOTS_HASH = 0`, `WOTS_PK = 1`, `TREE = 2`, `FORS_TREE = 3`, `FORS_ROOTS = 4`, `WOTS_PRF = 5`,
   `FORS_PRF = 6`, `WOTS_ENC = 7`, `SURROGATE = 8`, `KEYS = 9`.
-* Message frame: `M' = 0x00 ‖ 0x28 ‖ ctx ‖ m`, 78 bytes: the 40-byte context `messageContext` and
-  the 36-byte message.
-* Digest: the first `DIGEST_BYTES` bytes of `Keccak256(R ‖ P ‖ root ‖ M')` (132 bytes), in FIPS 205's
+* Message frame: `M' = 0x00 ‖ 0x28 ‖ ctx ‖ m`, 82 bytes: the 40-byte context `messageContext` and
+  the 40-byte message.
+* Digest: the first `DIGEST_BYTES` bytes of `Keccak256(R ‖ P ‖ root ‖ M')` (142 bytes), in FIPS 205's
   order: the `k` leaf indices of `a` bits, most significant bit first, then the tree and the leaf of
   the bottom layer, big-endian.
-* Randomizer: `R0` is the first `n` bytes of `Keccak256(SK.prf ‖ P ‖ M')` (128 bytes); the signer
+* Randomizer: `R0` is the first `n` bytes of `Keccak256(SK.prf ‖ P ‖ M')` (134 bytes); the signer
   tries `R0, R0 + 1, …` until the index is a kept instance.
-* Secrets: `SHAKE256(P ‖ ADRS ‖ S)` (72 bytes), one call per WOTS+C key (`n v` bytes: chain `c` starts
+* Secrets: `SHAKE256(P ‖ ADRS ‖ S)` (74 bytes), one call per WOTS+C key (`n v` bytes: chain `c` starts
   at bytes `n c .. n c + n - 1`), one per FORS tree (`n 2^a` bytes), one for the surrogates of a pruned
-  top layer. Key derivation: `SHAKE256(T ‖ ADRS ‖ S)` read to 50 bytes, `P` then the 32-byte `SK.prf`.
+  top layer. Key derivation: `SHAKE256(T ‖ ADRS ‖ S)` read to 52 bytes, `P` then the 32-byte `SK.prf`.
   The seed enters SHAKE256 only, and the verifier calls Keccak-256 only.
 * Signature: `R`, then per FORS tree the secret and its `a` auth nodes, then per layer from the bottom
   up the counter (4 bytes), the `v` chain values and the path.
@@ -48,7 +48,7 @@ namespace leanSphincs
 /-! ## Parameters and types -/
 
 def hashOutputBits : Nat := 256
-def messageBits : Nat := 288
+def messageBits : Nat := 320
 def counterBits : Nat := 32
 /-- Randomizers tried per signature. -/
 def digestAttemptLimit : Nat := 2 ^ 32
@@ -69,11 +69,11 @@ class Params where
   lowerHeight : Nat
   subtreeHeight : Nat
   signatureLimit : Nat
-  /-- `n`, the bytes of a hash value: the first 18 of the 32 bytes of a hash output. -/
+  /-- `n`, the bytes of a hash value: the first 20 of the 32 bytes of a hash output. -/
   hashBytes : Nat
   /-- The bits of a WOTS+C digit, 4: a chain has `w = 16` positions. -/
   winternitzBits : Nat
-  /-- `v`, the chains of a WOTS+C key: 36 digits of 4 bits, the 144 bits of a hash value. -/
+  /-- `v`, the chains of a WOTS+C key: 40 digits of 4 bits, the 160 bits of a hash value. -/
   numChains : Nat
   /-- `T`, the digit sum of a WOTS+C codeword. -/
   targetSum : Nat
@@ -91,6 +91,8 @@ class Params where
   below_le : lowerHeight * (numLayers - 1) ≤ subtreeHeight
   subtreeHeight_le : subtreeHeight ≤ totalHeight
   forsTrees_pos : 0 < forsTrees
+  /-- `T_k` has payload length `n k`, distinct from the `2 n + 60 = 100` byte tail of a digest call. -/
+  forsTrees_ne_five : forsTrees ≠ 5
   /-- `T_k` hashes no more bytes than a WOTS+C public key. -/
   forsTrees_le : forsTrees ≤ numChains
   /-- A tree has a level below its root. -/
@@ -106,11 +108,12 @@ export Params (totalHeight numLayers forsTrees forsHeight lowerHeight subtreeHei
 /-- The keys of the library: `H` index bits in `lay` layers, the layers below the top of height
 `low`; key generation keeps the first subtree of height `b` of the top layer; FORS with `k` trees of
 height `a`; at most `N` signatures. `Statements/Security.lean` uses `H = 28`, `lay = 3`, `low = 5`,
-`k = 16`, `a = 10`, with `b = 10` (standard users) or `b = 18` (automated users). -/
+`k = 17`, `a = 10`, with `b = 10` (standard users) or `b = 18` (automated users). -/
 abbrev Params.hyper18 (H lay low b k a N : Nat) (hlay : 0 < lay := by decide)
     (hlow : 5 ≤ low := by decide) (hle : low * lay ≤ H := by decide) (hH : H ≤ 34 := by decide)
     (htop : H ≤ 32 + low * (lay - 1) := by decide)
-    (hb : low * (lay - 1) + b ≤ H := by decide) (hk : 0 < k := by decide) (hk' : k ≤ 32 := by decide)
+    (hb : low * (lay - 1) + b ≤ H := by decide) (hk : 0 < k := by decide)
+    (hk5 : k ≠ 5 := by decide) (hk' : k ≤ 32 := by decide)
     (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) (hka : k * a ≤ 208 := by decide) :
     Params where
   totalHeight := H
@@ -133,6 +136,7 @@ abbrev Params.hyper18 (H lay low b k a N : Nat) (hlay : 0 < lay := by decide)
   below_le := Nat.le_add_right _ _
   subtreeHeight_le := hb
   forsTrees_pos := hk
+  forsTrees_ne_five := hk5
   forsTrees_le := Nat.le_trans hk' (by decide)
   forsHeight_ge := ha
   forsHeight_le := ha'
@@ -295,7 +299,7 @@ structure TreeOpening where
 deriving DecidableEq
 
 /-- A signature: the randomizer, the `k` FORS openings, and per layer the WOTS+C signature and the
-path. `n + n k (a + 1) + (4 + n v) d + n h` bytes: 5,646 for the keys of `Statements/Security.lean`. -/
+path. `n + n k (a + 1) + (4 + n v) d + n h` bytes: 6,732 for the keys of `Statements/Security.lean`. -/
 structure Signature where
   randomness : Randomness
   fors : FTree → TreeOpening
@@ -423,17 +427,17 @@ def messageContext : HashInput :=
     119, 49, 54, 118, 52, 48, 84, 51, 55, 53]
 
 /-- `M' = 0x00 ‖ 0x28 ‖ ctx ‖ m`, FIPS 205's framing of the message under the context:
-2 + 40 + 36 = 78 bytes. -/
+2 + 40 + 40 = 82 bytes. -/
 def framedMessage (message : Message) : HashInput :=
-  [0, 40] ++ messageContext ++ bytesLE 36 message
+  [0, 40] ++ messageContext ++ bytesLE 40 message
 
-/-- `SK.prf ‖ P ‖ M'`, 128 bytes: the input of the randomizer (FIPS 205's `PRF_msg` with
+/-- `SK.prf ‖ P ‖ M'`, 134 bytes: the input of the randomizer (FIPS 205's `PRF_msg` with
 `opt_rand = P`). -/
 def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter)
     (message : Message) : HashInput :=
   bytesLE 32 prf ++ bytesLE hashBytes parameter ++ framedMessage message
 
-/-- `R ‖ P ‖ root ‖ M'`, 132 bytes: the input of the digest (FIPS 205's `H_msg`). `R` is serialized
+/-- `R ‖ P ‖ root ‖ M'`, 142 bytes: the input of the digest (FIPS 205's `H_msg`). `R` is serialized
 most significant byte first. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) : HashInput :=
@@ -457,14 +461,14 @@ def keygenDomainFields : KeygenDomain → TweakFields
   | .surrogates => treeFields 8 topLayer ⟨0, Nat.two_pow_pos _⟩ 0 0 0
   | .keys => globalFields 9 0 0
 
-/-- `P ‖ ADRS ‖ S`, 72 bytes: the input of a derivation (FIPS 205's `PRF`). -/
+/-- `P ‖ ADRS ‖ S`, 74 bytes: the input of a derivation (FIPS 205's `PRF`). -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : MasterSeed) : HashInput :=
   bytesLE hashBytes parameter ++ fieldBytes (keygenDomainFields domain) ++ bytesLE 32 seed
 
 /-! ### The target-sum code
 
-The `v = 36` digits of 4 bits are the first 144 bits of the 32-byte output of the encoding hash, the
+The `v = 40` digits of 4 bits are the first 160 bits of the 32-byte output of the encoding hash, the
 most significant digit first. A codeword has digit sum `T`. -/
 
 namespace TargetSum

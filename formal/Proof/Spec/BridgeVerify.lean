@@ -510,12 +510,12 @@ theorem Shape.digestBytes_eq (hs : Shape) : digestBytes = 26 := by
 /-- `digest` is the index and the leaf indices of the proofs' digest. -/
 theorem digest_bridge (hH : HashesAgree H f sh) (hs : Shape) (P : PublicParameter) (root : Digest)
     (m : Message) (R : Randomness) :
-    Gen.digest H (bytesBE hashBytes R) (bytesLE hashBytes P) (bytesLE hashBytes root) (bytesLE 36 m) =
+    Gen.digest H (bytesBE hashBytes R) (bytesLE hashBytes P) (bytesLE hashBytes root) (bytesLE 40 m) =
       ((Concrete.digestIndex (@Concrete.messageDigest _ Id _ (idHash f) P root m R)).val,
         List.ofFn fun κ : FTree ↦
           (Concrete.digestLeaves (@Concrete.messageDigest _ Id _ (idHash f) P root m R) κ).val) := by
   have hinput : bytesBE hashBytes R ++ bytesLE hashBytes P ++ bytesLE hashBytes root ++ FRAME ++
-      bytesLE 36 m = messageDigestInput P root m R := by
+      bytesLE 40 m = messageDigestInput P root m R := by
     rw [messageDigestInput, framedMessage, FRAME, context_eq]
     simp only [List.append_assoc]
   have hdb := hs.digestBytes_eq

@@ -9,8 +9,8 @@ public import Proof.LifetimesH28
 
 In the game of `Proof/Rom/Game.lean`, an adversary that itself makes at most `q` hash calls, in a game of at
 most `q + 2^70` hash calls in all (key generation, the signer and the final verification included), forges with
-probability at most `(q + 814) / 2^143`, for each of the two keys (`SecurityBits`).
-The constant 814 is the 812 hash calls of one verification and 2.
+probability at most `(q + 900) / 2^159`, for each of the two keys (`SecurityBits`).
+The constant 900 is the 898 hash calls of one verification and 2.
 -/
 
 namespace leanSphincs

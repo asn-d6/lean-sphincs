@@ -113,11 +113,11 @@ theorem allIn_sign (sk : Seeded.SecretKey) (m : Message) :
 /-! ### Lengths -/
 
 theorem randomizerHashInput_length' (prf : HashOutput) (P : PublicParameter) (m : Message) :
-    (randomizerHashInput prf P m).length = 130 :=
+    (randomizerHashInput prf P m).length = 134 :=
   length_of_mem_randomizerClass ⟨prf, P, m, rfl⟩
 
 theorem messageDigestInput_length (P : PublicParameter) (root : Digest) (m : Message)
-    (R : Randomness) : (messageDigestInput P root m R).length = 138 :=
+    (R : Randomness) : (messageDigestInput P root m R).length = 142 :=
   length_of_mem_digestClass ⟨P, root, m, R, rfl⟩
 
 theorem randomizerHashInput_ne_messageDigestInput (prf : HashOutput) (P P' : PublicParameter)
@@ -129,7 +129,7 @@ theorem randomizerHashInput_ne_messageDigestInput (prf : HashOutput) (P P' : Pub
 
 theorem randomizerHashInput_not_mem_tweakClass (prf : HashOutput) (P : PublicParameter)
     (m : Message) : randomizerHashInput prf P m ∉ tweakClass := by
-  rintro ⟨P', d, p, k, -, hp, h⟩
+  rintro ⟨P', d, p, k, -, -, hp, h⟩
   have := congrArg List.length h
   rw [randomizerHashInput_length', Security.tweakableHashInput_length', hp, hashBytes_eq] at this
   omega

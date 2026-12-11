@@ -205,7 +205,7 @@ private theorem ge_bind {α β : Type} {x : Counted α} {F : α → Counted β} 
   rw [Counted.bind_snd, ← Nat.add_assoc]
   exact h
 
-/-- Every execution of `Gen.sign` under a well-formed secret key and a 36-byte message makes at
+/-- Every execution of `Gen.sign` under a well-formed secret key and a 40-byte message makes at
 least `76,663` permutation calls, whether it succeeds or returns `none`. -/
 theorem sign_calls_ge (H : Hashes Id) (hH : H.Sized) (sk : SecretKey) (hsk : sk.WellFormed)
     (m : Bytes) (hm : m.length = MSG_LEN) :

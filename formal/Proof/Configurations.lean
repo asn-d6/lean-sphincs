@@ -5,8 +5,8 @@ public import Proof.GraphView.HashCalls
 
 @[expose] public section
 
-/-! The sizes and the exact costs of the two keys (18-byte hashes, WOTS+C 36 × 16 with target sum 340, layers
-18 + 5 + 5, FORS 16 × 10). The signature size and the cost of an accepted verification hold for every `Params`
+/-! The sizes and the exact costs of the two keys (20-byte hashes, WOTS+C 40 × 16 with target sum 375, layers
+18 + 5 + 5, FORS 17 × 10). The signature size and the cost of an accepted verification hold for every `Params`
 of this shape; key generation is stated for `subtreeHeight` 20 and 28 (`keygen_h28_b20`, `keygen_h28_b28`). -/
 
 open OracleComp
@@ -244,7 +244,7 @@ theorem size_h28 (signature : Signature) : (serializeSignature signature).length
   rw [signature_size, hH, hd, hk, ha, numChains_eq, hashBytes_eq]
 
 /-- An accepted verification costs 919 Keccak-f permutations, `2 + 17 · 11 + 3 + 3 · (1 + 225 + 7) + 28`: one
-per hash but 2 for the digest (138 bytes), 3 for the FORS key (382 bytes) and 7 for a WOTS+C public key (842 bytes). -/
+per hash but 2 for the digest (142 bytes), 3 for the FORS key (382 bytes) and 7 for a WOTS+C public key (842 bytes). -/
 theorem keccak256_h28 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :

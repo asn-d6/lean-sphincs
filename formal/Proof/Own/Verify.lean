@@ -9,7 +9,7 @@ public import Proof.Transfer.CostCombinators
 
 /-! The hash calls of one verification, on every path (`verify_hashBound`): the digest calls, per FORS tree the
 leaf and `forsHeight` nodes, the hash of the roots, per layer the encoding, the chain steps and the leaf, and one
-node per level of the hypertree. A rejected signature makes no more. It is 812 at the two keys. -/
+node per level of the hypertree. A rejected signature makes no more. It is 898 at the two keys. -/
 
 open OracleComp OracleSpec
 open leanSphincs.Transfer (isWeightBound_query)
