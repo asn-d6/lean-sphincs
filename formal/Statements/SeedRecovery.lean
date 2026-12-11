@@ -9,15 +9,15 @@ public import Proof.Spec.SeedRecovery
 
 The model (`Model/RandomPermutationModel.lean`, `Model/SeedRecovery.lean`): key generation runs
 from a uniform 32-byte seed; the adversary receives `pk` and may query coins, `π`, `π⁻¹`, and the
-deterministic signing oracle of `Scheme/Spec.lean`, with no separate cap on signing requests, before
-outputting a candidate 32-byte seed `seed'`. It wins if re-deriving a public key from `seed'` yields
-`pk`.
+deterministic signing oracle of `Scheme/Spec.lean` for the one user, with no separate cap on signing
+requests, before outputting a candidate 32-byte seed `seed'`. It wins if re-deriving a public key
+from `seed'` yields `pk`.
 
 In the counting mode `{.direct, .signer, .verifier}` (charging the adversary's own calls of `π` and
 `π⁻¹`, the signer's calls of `π`, and the re-derivation calls of `π`, while key generation is not
-charged), every adversary whose charged work is at most `q ≥ 1` with probability one recovers a
-seed re-deriving `pk` with probability at most `q · 2^-236`. The same bound holds in every larger
-mode (`SeedRecoveryResistant.mono_mode`).
+charged), for every adversary and every `q ≥ 1`, the probability that the adversary recovers a seed
+re-deriving `pk` with charged work at most `q` is at most `q · 2^-236`. The same bound holds in
+every larger mode (`SeedRecoveryResistant.mono_mode`).
 -/
 
 namespace leanSphincs

@@ -330,13 +330,13 @@ private theorem seedRecovery_arith {Q q : ℕ} (hq : q < 2 ^ 236) (hQ : Q ≤ 24
 attacks in the counting mode `{.direct, .signer, .verifier}`, with no separate signing limit. -/
 theorem seedRecoveryResistant (p : Profile) :
     SeedRecoveryResistant (scheme p) {.direct, .signer, .verifier} 236 := by
-  intro q _ adversary hq
+  intro q _ adversary
   by_cases hbig : 2 ^ 236 ≤ q
   · refine (prEvent_le_one _).trans (one_le_mul_inv_two_pow ?_)
     exact_mod_cast hbig
   have hbig : q < 2 ^ 236 := Nat.lt_of_not_ge hbig
   obtain ⟨hle, hzero⟩ := seedRecoveryAdvantage_le_plain (keygen_min_cost p) (sign_min_cost p)
-    (by decide) adversary hq
+    (by decide) adversary
   by_cases hKq : keygenCalls p.b ≤ q
   · let : Params := p.params
     have hD : digestBits = 144 := by cases p <;> rfl
@@ -360,9 +360,9 @@ theorem seedRecoveryResistant (p : Profile) :
       omega
     have hstep1 := hle hKq
     have hstep2 := (encoding p).seedRecovery encPublicKey_injective
-      (fun pk ↦ truncate (adversary pk) b₁ b₂)
+      (fun pk ↦ truncate (oneKeySeedAdversary adversary pk) b₁ b₂)
     have hstep3 := Rpm.plainSeedRecoveryGame_rpm_le hD hH hW
-      ((encoding p).seedAdversary fun pk ↦ truncate (adversary pk) b₁ b₂) b₁ b₂
+      ((encoding p).seedAdversary fun pk ↦ truncate (oneKeySeedAdversary adversary pk) b₁ b₂) b₁ b₂
       (fun pk ↦ isWeightBound_map _ (isWeightBound_simulateQ _ _ _
         (translate_ownCalls _ _) (truncate_permutationCost _ _ _)))
       (fun pk ↦ isWeightBound_map _ (isWeightBound_simulateQ _ _ _

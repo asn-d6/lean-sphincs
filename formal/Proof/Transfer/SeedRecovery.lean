@@ -2,6 +2,7 @@ module
 
 public import Model.SeedRecovery
 public import Proof.Transfer.CountingModes
+public import Proof.Transfer.OneUser
 
 @[expose] public section
 
@@ -9,10 +10,13 @@ public import Proof.Transfer.CountingModes
 # Transfer and counting-mode reduction for seed-recovery resistance
 
 The seed-recovery game without counts (`plainSeedRecoveryGame`), its view as a `SchemeWithWin`
-(`SignatureScheme.seedRecoveryWithWin`), and the reduction from the counted game in the mode
+(`SignatureScheme.seedRecoveryWithWin`), the counted game with a signing oracle that takes a message
+alone (`oneKeySeedGame`), which is the statement's game with the user dropped from the signing
+requests (`seedRecoveryGame_eq_oneKey`), and the reduction from the counted game in the mode
 `{.direct, .signer, .verifier}` to `plainSeedRecoveryGame` with a truncated adversary
 (`seedRecoveryAdvantage_le_plain`), using lower bounds on key generation (`KeygenMinCost`) and
-signing (`SignMinCost`).
+signing (`SignMinCost`). Also: resistance in a counting mode implies resistance in every larger mode
+(`SeedRecoveryResistant.mono_mode`).
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -68,6 +72,37 @@ section Truncate
 
 variable [DecidableEq PK]
 
+/-- The counted seed-recovery game with a signing oracle that takes a message alone: the
+statement's game (`seedRecoveryGame`) with the one-key oracles of `SingleUser.countedOracles`. -/
+noncomputable def oneKeySeedGame (scheme : SignatureScheme Seed PK SK M Sig)
+    (adversary : PK → OracleComp (RandomPermutationOracles + (M →ₒ Option Sig)) Seed) :
+    OracleComp RandomPermutationOracles (Bool × QueryCounts) := do
+  let seed ← liftM scheme.sampleSeed
+  let ((publicKey, secretKey), keygenCalls) ←
+    withQueryCost permutationCallCost (scheme.generateKeys seed)
+  let (candidate, _log, counts) ←
+    (simulateQ (SingleUser.countedOracles scheme secretKey) (adversary publicKey)).run ([], 0)
+  let ((derivedKey, _), verifyCalls) ←
+    withQueryCost permutationCallCost (scheme.generateKeys candidate)
+  return (decide (derivedKey = publicKey),
+    counts + QueryCounts.single .keygen keygenCalls + QueryCounts.single .verifier verifyCalls)
+
+/-- The adversary of the one-key seed game made from an adversary of the statement's game: the user
+dropped from its signing requests. -/
+def oneKeySeedAdversary (adversary : SeedAdversary Seed PK M Sig) :
+    PK → OracleComp (RandomPermutationOracles + (M →ₒ Option Sig)) Seed :=
+  fun pk ↦ simulateQ toOneKey (adversary pk)
+
+/-- The statement's seed-recovery game is the one-key seed game with `oneKeySeedAdversary`. -/
+theorem seedRecoveryGame_eq_oneKey (scheme : SignatureScheme Seed PK SK M Sig)
+    (adversary : SeedAdversary Seed PK M Sig) :
+    seedRecoveryGame scheme adversary = oneKeySeedGame scheme (oneKeySeedAdversary adversary) := by
+  simp only [seedRecoveryGame, oneKeySeedGame, oneKeySeedAdversary]
+  refine bind_congr fun seed ↦ bind_congr fun keys ↦ ?_
+  have hrun := run_countedOracles_one scheme (fun _ ↦ keys.1.2) (adversary keys.1.1) [] 0
+  rw [List.map_nil] at hrun
+  rw [← hrun, bind_map_left]
+
 /-- The counted seed-recovery game after the adversary's phase. -/
 noncomputable def seedCountedTail (scheme : SignatureScheme Seed PK SK M Sig)
     (pk : PK) (keygenCalls : ℕ)
@@ -83,12 +118,12 @@ def seedPlainTail (scheme : SignatureScheme Seed PK SK M Sig) (pk : PK)
     OracleComp RandomPermutationOracles Bool :=
   scheme.generateKeys z.1 >>= fun keys ↦ pure (decide (keys.1 = pk))
 
-theorem seedRecoveryGame_eq (scheme : SignatureScheme Seed PK SK M Sig)
+theorem oneKeySeedGame_eq (scheme : SignatureScheme Seed PK SK M Sig)
     (adversary : PK → OracleComp (RandomPermutationOracles + (M →ₒ Option Sig)) Seed) :
-    seedRecoveryGame scheme adversary =
+    oneKeySeedGame scheme adversary =
       liftM scheme.sampleSeed >>= fun seed ↦
         withQueryCost permutationCallCost (scheme.generateKeys seed) >>= fun r ↦
-          (simulateQ (countedOracles scheme r.1.2) (adversary r.1.1)).run ([], 0) >>=
+          (simulateQ (SingleUser.countedOracles scheme r.1.2) (adversary r.1.1)).run ([], 0) >>=
             seedCountedTail scheme r.1.1 r.2 := rfl
 
 theorem plainSeedRecoveryGame_eq (scheme : SignatureScheme Seed PK SK M Sig)
@@ -98,16 +133,16 @@ theorem plainSeedRecoveryGame_eq (scheme : SignatureScheme Seed PK SK M Sig)
         scheme.generateKeys seed >>= fun keys ↦
           phase (scheme.sign keys.2) (adversary keys.1) >>= seedPlainTail scheme keys.1 := rfl
 
-/-- Under a fixed permutation: the counted seed-recovery game won with at most `q` direct calls
-and `N` signing requests, against the plain game won by the adversary cut to `q` and `N`. -/
-theorem prEvent_seedRecoveryGame_le_truncate (scheme : SignatureScheme Seed PK SK M Sig)
+/-- Under a fixed permutation: the one-key seed game won with at most `q` direct calls and `N`
+signing requests, against the plain game won by the adversary cut to `q` and `N`. -/
+theorem prEvent_oneKeySeedGame_le_truncate (scheme : SignatureScheme Seed PK SK M Sig)
     (σ : Equiv.Perm KeccakState)
     (adversary : PK → OracleComp (RandomPermutationOracles + (M →ₒ Option Sig)) Seed) (q N : ℕ) :
-    Pr{let r ← simulateQ (permutationImpl σ) (seedRecoveryGame scheme adversary)}[
+    Pr{let r ← simulateQ (permutationImpl σ) (oneKeySeedGame scheme adversary)}[
         r.1 = true ∧ r.2 .direct ≤ q ∧ r.2 .sign ≤ N] ≤
       Pr{let b ← simulateQ (permutationImpl σ)
           (plainSeedRecoveryGame scheme fun pk ↦ truncate (adversary pk) q N)}[b = true] := by
-  rw [seedRecoveryGame_eq, plainSeedRecoveryGame_eq, simulateQ_bind, simulateQ_bind]
+  rw [oneKeySeedGame_eq, plainSeedRecoveryGame_eq, simulateQ_bind, simulateQ_bind]
   refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun seed ↦ ?_
   refine prEvent_withQueryCost_bind_le σ _ _ _ _ _ fun keys kc ↦ ?_
   have key := prEvent_countedRun_le_truncate scheme keys.2 σ q N
@@ -121,7 +156,7 @@ theorem prEvent_seedRecoveryGame_le_truncate (scheme : SignatureScheme Seed PK S
       Set.mem_iUnion, Set.mem_singleton_iff] at hr
     obtain ⟨v, -, rfl⟩ := hr
     intro h
-    exact hC (by simpa only [counts_end_direct, counts_end_sign] using h.2)
+    exact hC (by simpa [QueryCounts.single] using h.2)
   · intro x L C _ _
     refine prEvent_withQueryCost_bind_le σ _ _ _ _ _ fun v n ↦ ?_
     simp only [simulateQ_pure]
@@ -178,7 +213,7 @@ theorem countedRun_sign_mul_le_signer {α : Type} (scheme : SignatureScheme Seed
     (hC : C .sign * S ≤ C .signer)
     {z : α × (QueryLog (M →ₒ Option Sig) × QueryCounts)}
     (hz : z ∈ support (simulateQ (permutationImpl σ)
-        ((simulateQ (countedOracles scheme sk) oa).run (L, C)))) :
+        ((simulateQ (SingleUser.countedOracles scheme sk) oa).run (L, C)))) :
     z.2.2 .sign * S ≤ z.2.2 .signer := by
   induction oa using OracleComp.inductionOn generalizing L C with
   | pure a =>
@@ -205,17 +240,17 @@ theorem countedRun_sign_mul_le_signer {α : Type} (scheme : SignatureScheme Seed
       rw [h1, h2, Nat.add_mul, Nat.one_mul]
       omega
 
-/-- Under a fixed permutation, every run in the support of the counted seed-recovery game counts at
-least `K` verifier calls and at least `S` signer calls per signing request. -/
-theorem seedRecoveryGame_support_counts [DecidableEq PK]
+/-- Under a fixed permutation, every run in the support of the one-key seed game counts at least `K`
+verifier calls and at least `S` signer calls per signing request. -/
+theorem oneKeySeedGame_support_counts [DecidableEq PK]
     {scheme : SignatureScheme Seed PK SK M Sig} {K S : ℕ}
     (hK : KeygenMinCost scheme K) (hS : SignMinCost scheme S)
     (σ : Equiv.Perm KeccakState)
     (adversary : PK → OracleComp (RandomPermutationOracles + (M →ₒ Option Sig)) Seed)
     (r : Bool × QueryCounts)
-    (hr : r ∈ support (simulateQ (permutationImpl σ) (seedRecoveryGame scheme adversary))) :
+    (hr : r ∈ support (simulateQ (permutationImpl σ) (oneKeySeedGame scheme adversary))) :
     K ≤ r.2 .verifier ∧ r.2 .sign * S ≤ r.2 .signer := by
-  rw [seedRecoveryGame_eq] at hr
+  rw [oneKeySeedGame_eq] at hr
   simp only [seedCountedTail, simulateQ_bind, simulateQ_pure, support_bind, support_pure,
     Set.mem_iUnion, Set.mem_singleton_iff] at hr
   obtain ⟨seed, -, keysC, hkeysC, z, hz, v, hv, rfl⟩ := hr
@@ -236,45 +271,54 @@ theorem seedRecoveryGame_support_counts [DecidableEq PK]
   · simp only [QueryCounts.single, Pi.add_apply]
     simpa using hSz
 
-/-- In the counting mode `{.direct, .signer, .verifier}`, any adversary with budget `q` achieves
-advantage at most that of its truncation to `(q - K)` direct calls and `(q - K) / S` signing
-requests in the plain game (and advantage `0` when `q < K`). -/
+/-- In the counting mode `{.direct, .signer, .verifier}`, the advantage of an adversary with budget
+`q` is at most that of its one-key form (`oneKeySeedAdversary`) truncated to `(q - K)` direct calls
+and `(q - K) / S` signing requests in the plain game, and `0` when `q < K`. -/
 theorem seedRecoveryAdvantage_le_plain [DecidableEq PK]
     {scheme : SignatureScheme Seed PK SK M Sig} {K S q : ℕ}
     (hK : KeygenMinCost scheme K) (hS : SignMinCost scheme S) (hSpos : 0 < S)
-    (adversary : PK → OracleComp (RandomPermutationOracles + (M →ₒ Option Sig)) Seed)
-    (hq : SeedHasQueryBound scheme {.direct, .signer, .verifier} adversary q) :
-    (K ≤ q → seedRecoveryAdvantage scheme adversary ≤
+    (adversary : SeedAdversary Seed PK M Sig) :
+    (K ≤ q → seedRecoveryAdvantage scheme {.direct, .signer, .verifier} q adversary ≤
       Pr{let b ← runWithRandomPermutation (plainSeedRecoveryGame scheme fun pk ↦
-          truncate (adversary pk) (q - K) ((q - K) / S))}[b = true]) ∧
-    (¬ K ≤ q → seedRecoveryAdvantage scheme adversary = 0) := by
-  have hq' := (OracleComp.prEvent_eq_one_iff _ _).mp hq
+          truncate (oneKeySeedAdversary adversary pk) (q - K) ((q - K) / S))}[b = true]) ∧
+    (¬ K ≤ q → seedRecoveryAdvantage scheme {.direct, .signer, .verifier} q adversary = 0) := by
   have hsum : ∀ r : Bool × QueryCounts,
-      ∑ kind ∈ ({.direct, .signer, .verifier} : Finset QueryKind), r.2 kind =
-        r.2 .direct + r.2 .signer + r.2 .verifier := fun r ↦ by
-    have h1 : (QueryKind.direct : QueryKind) ∉ ({.signer, .verifier} : Finset QueryKind) := by
-      decide
-    have h2 : (QueryKind.signer : QueryKind) ≠ QueryKind.verifier := by decide
-    rw [Finset.sum_insert h1, Finset.sum_pair h2, Nat.add_assoc]
-  have hadv : seedRecoveryAdvantage scheme adversary =
-      Pr{let r ← runWithRandomPermutation (seedRecoveryGame scheme adversary)}[
-        r.1 = true ∧ r.2 .direct + r.2 .signer + r.2 .verifier ≤ q] :=
-    prEvent_congr_of_support _ _ _ fun r hr ↦
-      ⟨fun hw ↦ ⟨hw, hsum r ▸ hq' r hr⟩, And.left⟩
+      r.2.work {.direct, .signer, .verifier} = r.2 .direct + r.2 .signer + r.2 .verifier :=
+    fun r ↦ by
+      have h1 : (QueryKind.direct : QueryKind) ∉ ({.signer, .verifier} : Finset QueryKind) := by
+        decide
+      have h2 : (QueryKind.signer : QueryKind) ≠ QueryKind.verifier := by decide
+      rw [QueryCounts.work, Finset.sum_insert h1, Finset.sum_pair h2, Nat.add_assoc]
+  have hadv : seedRecoveryAdvantage scheme {.direct, .signer, .verifier} q adversary =
+      Pr{let r ← runWithRandomPermutation (oneKeySeedGame scheme (oneKeySeedAdversary adversary))}[
+        r.1 = true ∧ r.2 .direct + r.2 .signer + r.2 .verifier ≤ q] := by
+    rw [seedRecoveryAdvantage, seedRecoveryGame_eq_oneKey]
+    exact prEvent_congr_of_support _ _ _ fun r _ ↦ by rw [hsum r]
   refine ⟨fun hKq ↦ ?_, fun hKq ↦ ?_⟩
   · rw [hadv]
     refine prEvent_runWithRandomPermutation_le _ _ _ _ fun σ ↦
       (prEvent_mono_of_support _ _ _ fun r hr hw ↦ ?_).trans
-        (prEvent_seedRecoveryGame_le_truncate scheme σ adversary (q - K) ((q - K) / S))
-    obtain ⟨hKv, hSz⟩ := seedRecoveryGame_support_counts hK hS σ adversary r hr
+        (prEvent_oneKeySeedGame_le_truncate scheme σ _ (q - K) ((q - K) / S))
+    obtain ⟨hKv, hSz⟩ := oneKeySeedGame_support_counts hK hS σ _ r hr
     refine ⟨hw.1, by omega, (Nat.le_div_iff_mul_le hSpos).mpr (by omega)⟩
   · rw [hadv]
     refine le_antisymm ?_ bot_le
-    refine (prEvent_runWithRandomPermutation_le _ (seedRecoveryGame scheme adversary) _
+    refine (prEvent_runWithRandomPermutation_le _
+      (oneKeySeedGame scheme (oneKeySeedAdversary adversary)) _
       (fun _ ↦ False) fun σ ↦ prEvent_mono_of_support _ _ _ fun r hr hw ↦ ?_).trans ?_
-    · obtain ⟨hKv, -⟩ := seedRecoveryGame_support_counts hK hS σ adversary r hr
+    · obtain ⟨hKv, -⟩ := oneKeySeedGame_support_counts hK hS σ _ r hr
       omega
     · exact (prEvent_eq_zero_of_forall_mem_support _ _ fun _ _ ↦ id).le
+
+/-- A mode that counts more kinds charges more work to the adversary's bound: seed-recovery
+resistance in a mode implies resistance in every larger mode. -/
+theorem SeedRecoveryResistant.mono_mode [DecidableEq PK]
+    {scheme : SignatureScheme Seed PK SK M Sig}
+    {securityBits : ℕ} {mode mode' : Finset QueryKind}
+    (h : SeedRecoveryResistant scheme mode securityBits) (hsub : mode ⊆ mode') :
+    SeedRecoveryResistant scheme mode' securityBits := fun q hq adversary ↦
+  (prEvent_mono_of_support _ _ _ fun _ _ hr ↦
+    ⟨hr.1, (Finset.sum_le_sum_of_subset hsub).trans hr.2⟩).trans (h q hq adversary)
 
 end leanSphincs.Model
 

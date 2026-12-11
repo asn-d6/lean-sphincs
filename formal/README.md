@@ -16,7 +16,9 @@ Reviewing `Statements/` and `Model/` shows that there is a scheme with the prope
 ### Security and correctness
 
 - `unforgeabilityStandardUsers` and `unforgeabilityAutomatedUsers` (`Statements/Security.lean`): proof of strong unforgeability (SUF-CMA) in the random
-  permutation model, at 143 bits. See below for nuances on the bit-security notion.
+  permutation model, at 143 bits, for one user. See [`SECURITYMODEL.md`](SECURITYMODEL.md) for nuances on the bit-security notion.
+- `multiUserUnforgeabilityStandardUsers` and `multiUserUnforgeabilityAutomatedUsers` (`Statements/Security.lean`):
+  strong unforgeability for up to `2^k` users, at `143 − k` bits (see [`SECURITYMODEL.md`](SECURITYMODEL.md)).
 - `correctness` (`Statements/Correctness.lean`): for a seed and a message, the signer returns a valid signature, except
   with negligible probability.
 
@@ -33,15 +35,10 @@ Reviewing `Statements/` and `Model/` shows that there is a scheme with the prope
   proof that the random permutation model of `Model/RandomPermutationModel.lean` is equivalent to a uniformly random
   bijection of `KeccakState` drawn at the start.
 
-## Defining bits of security
+## Security model
 
-Bit security of hash-based signatures depends on which calls count as the adversary's work. For this, see Kudinov,
-Wagner and Wambsgans, [*The Exact Bit Security of Hash-Based Signatures*](https://eprint.iacr.org/2026/2626). Our
-definition is their *Definition 5*.
-
-Our SUF-CMA proof uses their counting mode `{q_H, q_Ver}`: `q` counts the adversary's calls to the random permutation
-oracle (`π` and `π⁻¹`), and also the 829 calls to `π` that are needed to verify the forgery (see `QueryKind`). In their
-most conservative mode, `{q_H}`, our bound becomes `(q + 829) / 2^143`.
+The security game (with several users), the definition of bits of security, the multi-user theorems and users of
+both profiles are explained in [`SECURITYMODEL.md`](SECURITYMODEL.md).
 
 ## Check
 
