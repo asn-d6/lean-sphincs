@@ -564,6 +564,13 @@ def message(tag, j):
     return (H(tag + j) + H(tag + b", end" + j))[:36]
 
 
+def sign_vector(sk, m):
+    sig = sphincs.sign(sk, m)
+    if sig is None:
+        raise RuntimeError("reference signing failed while generating a test vector")
+    return sig
+
+
 def sources():
     """Signs the vectors: the sources of the verifier and of its test."""
     # Accepted: signatures of two keys, two messages each.
@@ -572,7 +579,7 @@ def sources():
         pk, sk = sphincs.keygen(seed, sphincs.STANDARD)
         for j in (2 * key, 2 * key + 1):
             m = message(b"message", bytes([j]))
-            sig = sphincs.sign(sk, m)
+            sig = sign_vector(sk, m)
             before = calls
             assert sphincs.verify(pk, m, sig) and calls - before == scheme.VERIFY_CALLS
             vectors.append(("python_key%d_%d" % (key, j), pk, m, sig))
@@ -630,7 +637,7 @@ def sources():
     # the comparison with the root rejects: a bit in every byte of the root, and its last.
     for bit in sorted({8 * byte + byte % 8 for byte in range(N)} | {8 * N - 1}):
         other = (int.from_bytes(root, "big") ^ (1 << bit)).to_bytes(N, "big")
-        forged = sphincs.sign((S, P, prf, other, b, kept, surrogates), m)
+        forged = sign_vector((S, P, prf, other, b, kept, surrogates), m)
         assert not sphincs.verify(P + other, m, forged)
         rejected.append(("python_root_bit%d" % bit, P + other, m, forged))
 
@@ -659,7 +666,10 @@ def sources():
         sig_top = R + fors
         for layer in range(3):
             tree, leaf = sphincs.position(index, layer)
-            sig_top += sphincs.wots_sign(P_top, S_top, layer, tree, leaf, M)
+            wots = sphincs.wots_sign(P_top, S_top, layer, tree, leaf, M)
+            if wots is None:
+                raise RuntimeError("reference signing failed while generating a test vector")
+            sig_top += wots
             if layer < 2:
                 levels = sphincs.merkle([sphincs.wots_pk(P_top, S_top, layer, tree, j) for j in range(2**LAYERS[layer])],
                                         sphincs.tree_node(P_top, layer, tree))
@@ -815,7 +825,7 @@ def sample_calls(job):
     out, hists = b"", []
     for j in range(first, first + count):
         m = message(b"gas", j.to_bytes(4, "big"))
-        sig = sphincs.sign(sk, m)
+        sig = sign_vector(sk, m)
         hists.append(signature_digit_counts(pk, m, sig))
         out += call(pk, m, sig)
     return out, hists
@@ -831,7 +841,7 @@ def invalid_calls(seed):
     pk, sk = sphincs.keygen(seed, sphincs.STANDARD)
     P, root = pk[:N], pk[N:]
     m = message(b"invalid", bytes(1))
-    sig = sphincs.sign(sk, m)
+    sig = sign_vector(sk, m)
     index, indices = sphincs.digest(sig[:N], P, root, m)
     at = N + K * (A + 1) * N
     M = sphincs.fors_pk_from_sig(P, *sphincs.position(index, 0), indices, sig[N:at])
