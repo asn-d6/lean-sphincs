@@ -37,7 +37,7 @@ How the limits are searched (and what fails just above them)
 ------------------------------------------------------------
 The limits are searched per kept subtree `b` (`subtreeHeight`, 28 for automated users and 20 for standard
 users) by sweeping `N` with `probe` at fixed Poissonization margins `(d_exc, d_del)` and cell cutoff
-`min_pcell = 5e-8`, keeping the largest round `N` whose intervals all satisfy the Bellman / linear-survival
+`min_pcell = 1e-7`, keeping the largest round `N` whose intervals all satisfy the Bellman / linear-survival
 inequality (`margin <= 0`, i.e., `loss - delta_lb + exc + cov + h + gNew + p2 <= 1`):
 
   * `b = 28` (`automated`, 10,000-signature grid, `qCut = 2^159 - 1`, `d_exc = 3.2`, `d_del = 3.8`):

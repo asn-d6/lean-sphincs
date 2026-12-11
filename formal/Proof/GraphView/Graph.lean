@@ -43,33 +43,13 @@ theorem flatMap_digests_length (values : List Digest) :
       simp only [List.flatMap_cons, List.length_append, bytesLE_length, ih, List.length_cons]
       ring
 
-/-- A canonical payload has `1`, `2`, `v = 40`, or `k` hash values: never the `2 n + 38 = 78`
-bytes of a digest call. -/
+/-- A canonical payload is a whole number of `n`-byte values: never the `2 n + 38` bytes of a digest call. -/
 theorem canonicalPayload_ne (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
     (ftsSecret : ForsSecrets) (labels : CanonicalGraphLabels) (position : Position) :
     ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE hashBytes)).length ≠ 2 * hashBytes + 38 := by
-  rw [flatMap_digests_length, hashBytes_eq]
-  have hnc := numChains_eq
-  have hkf := Params.forsTrees_ne_five
-  cases position with
-  | chain lay tree leafIdx chainIdx step =>
-      simp only [canonicalGraphSlots, Position.children]
-      split_ifs <;> simp
-  | leaf =>
-      simp only [canonicalGraphSlots, Position.children, List.length_map, List.length_ofFn]
-      omega
-  | node =>
-      simp only [canonicalGraphSlots, Position.children]
-      split_ifs <;> simp
-  | fleaf =>
-      simp only [canonicalGraphSlots, List.length_singleton]
-      omega
-  | fnode =>
-      simp only [canonicalGraphSlots, Position.children]
-      split_ifs <;> simp
-  | froots =>
-      simp only [canonicalGraphSlots, Position.children, List.length_map, List.length_ofFn]
-      omega
+  rw [flatMap_digests_length]
+  rw [hashBytes_eq]
+  omega
 
 variable (parameter : PublicParameter)
   (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)

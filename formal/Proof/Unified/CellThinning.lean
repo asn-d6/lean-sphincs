@@ -1027,7 +1027,7 @@ theorem bellmanDelta_ge_exp {x : ℕ} {s_cap B_min P C M0 r_eff : ℝ≥0∞}
           have h1 := hrec (s_cap * ν) 0 bot_le (r - 1) hMα_le_s (by simp)
           simp only [tsub_zero, one_mul] at h1
           exact h1.trans (by rw [add_comm]; exact add_le_add hih le_rfl)
-        · -- Branch 2 (WOTS): `g(k+1) ≤ B_min*ν + (1 - 1261*ν)*g(k)`
+        · -- Branch 2 (WOTS): `g(k+1) ≤ B_min*ν + (1 - 1561*ν)*g(k)`
           have h2 := hrec (B_min * ν) (((neighborBound + 1 : ℕ) : ℝ≥0∞) * ν)
             neighborBound_succ_mul_nu_le_one (r - 1) hMα_le_B
             (by calc ((neighborBound + 1 : ℕ) : ℝ≥0∞) * ν * M0 = ((neighborBound + 1 : ℕ) : ℝ≥0∞) * M0 * ν := by ring

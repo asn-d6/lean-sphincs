@@ -129,7 +129,7 @@ theorem randomizerHashInput_ne_messageDigestInput (prf : HashOutput) (P P' : Pub
 
 theorem randomizerHashInput_not_mem_tweakClass (prf : HashOutput) (P : PublicParameter)
     (m : Message) : randomizerHashInput prf P m ∉ tweakClass := by
-  rintro ⟨P', d, p, k, -, -, hp, h⟩
+  rintro ⟨P', d, p, k, -, hp, h⟩
   have := congrArg List.length h
   rw [randomizerHashInput_length', Security.tweakableHashInput_length', hp, hashBytes_eq] at this
   omega

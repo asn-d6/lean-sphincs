@@ -31,7 +31,7 @@ abbrev Cache := QueryCache (RoSpec HashOutput ShakeOutput)
 /-- The inputs of the tweakable hashes other than the encoding, on whole hash values. -/
 def tweakClass : Set HashInput :=
   {x | ∃ (P : PublicParameter) (d : HashDomain) (p : HashInput) (k : ℕ),
-    (∀ lay tree leaf, d ≠ .encoding lay tree leaf) ∧ k ≠ 5 ∧ p.length = hashBytes * k ∧
+    (∀ lay tree leaf, d ≠ .encoding lay tree leaf) ∧ p.length = hashBytes * k ∧
       x = tweakableHashInput P d p}
 
 def randomizerClass : Set HashInput :=
@@ -63,9 +63,9 @@ def AllIn (A : Set HashInput) {α : Type} (oa : OracleComp TwoHash α) : Prop :=
 /-! ### Runs with the two random oracles -/
 
 attribute [local instance] Classical.propDecidable in
-/-- The permutation calls of a search query, none for another. -/
+/-- One for a search query, none for another. -/
 noncomputable def searchWeight : TwoHash.Domain → ℕ
-  | .inl x => if x ∈ searchClass then x.length / 136 + 1 else 0
+  | .inl x => if x ∈ searchClass then 1 else 0
   | .inr _ => 0
 
 /-- The scheme's hash calls answered by the two random oracles, from a cache. -/

@@ -216,7 +216,7 @@ theorem messageDigestInput_ne_tweakable (parameter parameter' : PublicParameter)
   rw [messageDigestInput_length', tweakableHashInput_length'] at this
   omega
 
-theorem hashBytes_mul_ne {count : Nat} (_h : count ≠ 5) : hashBytes * count ≠ 2 * hashBytes + 38 := by
+theorem hashBytes_mul_ne (count : Nat) : hashBytes * count ≠ 2 * hashBytes + 38 := by
   rw [hashBytes_eq]
   omega
 

@@ -91,8 +91,6 @@ class Params where
   below_le : lowerHeight * (numLayers - 1) ≤ subtreeHeight
   subtreeHeight_le : subtreeHeight ≤ totalHeight
   forsTrees_pos : 0 < forsTrees
-  /-- `T_k` has payload length `n k`, distinct from the `2 n + 60 = 100` byte tail of a digest call. -/
-  forsTrees_ne_five : forsTrees ≠ 5
   /-- `T_k` hashes no more bytes than a WOTS+C public key. -/
   forsTrees_le : forsTrees ≤ numChains
   /-- A tree has a level below its root. -/
@@ -113,7 +111,7 @@ abbrev Params.hyper18 (H lay low b k a N : Nat) (hlay : 0 < lay := by decide)
     (hlow : 5 ≤ low := by decide) (hle : low * lay ≤ H := by decide) (hH : H ≤ 34 := by decide)
     (htop : H ≤ 32 + low * (lay - 1) := by decide)
     (hb : low * (lay - 1) + b ≤ H := by decide) (hk : 0 < k := by decide)
-    (hk5 : k ≠ 5 := by decide) (hk' : k ≤ 32 := by decide)
+    (hk' : k ≤ 32 := by decide)
     (ha : 2 ≤ a := by decide) (ha' : a ≤ 13 := by decide) (hka : k * a ≤ 208 := by decide) :
     Params where
   totalHeight := H
@@ -136,7 +134,6 @@ abbrev Params.hyper18 (H lay low b k a N : Nat) (hlay : 0 < lay := by decide)
   below_le := Nat.le_add_right _ _
   subtreeHeight_le := hb
   forsTrees_pos := hk
-  forsTrees_ne_five := hk5
   forsTrees_le := Nat.le_trans hk' (by decide)
   forsHeight_ge := ha
   forsHeight_le := ha'
@@ -144,13 +141,13 @@ abbrev Params.hyper18 (H lay low b k a N : Nat) (hlay : 0 < lay := by decide)
 
 variable [Params]
 
-/-- `8 n = 144`, the bits of a hash value. -/
+/-- `8 n = 160`, the bits of a hash value. -/
 def digestBits : Nat := 8 * hashBytes
 
 /-- The public parameter `P` has the size of a hash value. -/
 def publicParameterBits : Nat := digestBits
 
-/-- The bytes of the longest read of a SHAKE256 call, `n · max(v, 2^a)`: 18,432. -/
+/-- The bytes of the longest read of a SHAKE256 call, `n · max(v, 2^a)`: 20,480. -/
 def shakeBytes : Nat := hashBytes * max numChains (2 ^ forsHeight)
 
 /-- The bits of an answer of the SHAKE256 oracle. -/
@@ -225,8 +222,8 @@ inductive ShakeRead where
   | surrogates
 deriving DecidableEq
 
-/-- The bytes read: `n + 32` (50), `n v` (648), `n 2^a` (18,432) and `n (h - r)`, one hash value per
-level of the top layer above its kept part (144 for the standard users, none for the automated users). -/
+/-- The bytes read: `n + 32` (52), `n v` (800), `n 2^a` (20,480) and `n (h - r)`, one hash value per
+level of the top layer above its kept part (160 for the standard users, none for the automated users). -/
 def ShakeRead.bytes : ShakeRead → Nat
   | .keys => hashBytes + 32
   | .chains => hashBytes * numChains
@@ -240,7 +237,7 @@ def ShakeRead.blocks (read : ShakeRead) : Nat := (read.bytes - 1) / 136 + 1
 /-! ### The message digest
 
 The first `DIGEST_BYTES = MD + TB + LB ≤ 32` bytes of the digest call, in FIPS 205's order: `MD` bytes
-of FORS leaf indices, `TB` bytes of the bottom layer's tree, `LB` bytes of its leaf (20, 3 and 1 for
+of FORS leaf indices, `TB` bytes of the bottom layer's tree, `LB` bytes of its leaf (22, 3 and 1 for
 the keys of `Statements/Security.lean`). -/
 
 /-- `h_bottom`, the height of the bottom layer. -/

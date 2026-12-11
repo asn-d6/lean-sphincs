@@ -459,7 +459,7 @@ theorem encoding_antichain {x y : Encoding} (hx : Valid x) (hy : Valid y)
     Finset.sum_lt_sum (fun j _ => hle j) ⟨i, Finset.mem_univ i, hstrict⟩
   omega
 
-/-- The chain steps of a verifier, `v (w - 1) - T`: 200. -/
+/-- The chain steps of a verifier, `v (w - 1) - T`: 225. -/
 def verifierChainSteps : Nat := numChains * (chainLength - 1) - targetSum
 
 /-- A valid encoding leaves exactly `v (w - 1) - T` chain steps to its verifier. -/

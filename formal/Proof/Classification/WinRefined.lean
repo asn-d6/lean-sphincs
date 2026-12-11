@@ -378,7 +378,7 @@ theorem nodeException_hitA (index : Index) (leaves : FTree → FLeaf) (opening :
       exact not_secondOrder _ _ _ _ (fun _ _ _ _ _ h => by cases h) (fun _ _ _ h => by cases h)
   · refine ⟨_, Fors.rootsInput_mem f parameter index leaves opening,
       active_hit' f parameter seed labels (.froots index) trivial _ ⟨_, rfl⟩
-        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; have := hashBytes_mul_ne Params.forsTrees_ne_five; omega) ?_ ?_,
+        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; have := hashBytes_mul_ne forsTrees; omega) ?_ ?_,
         fun results => ?_⟩
     · rw [froots_input_canonical f parameter seed labels hconsistent index]
       exact hroots.input_ne

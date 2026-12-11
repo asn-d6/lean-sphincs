@@ -8,7 +8,7 @@ public import Proof.Adaptive.Transfer
 
 /-! The assembly of the adaptive signing bound: the random-oracle bound `rom_adaptive_le` carried to the
 spec (`Spec.signsWithin_of_rom`), with a certificate over `limit + 1` signatures, gives the failure
-`(q + 1) · 2^-144`. -/
+`(q + 1) · 2^-160`. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -68,10 +68,7 @@ theorem min_failure_le {N H : ℕ} {b : ℝ≥0∞} (hH : H < 2 ^ 160)
 bound, with `T` search queries over the fixed part of a signature. -/
 theorem signsWithin_of_certificateN (p : Profile) (T : ℕ) {z Mg Mc : ℝ≥0∞} (hz : 1 ≤ z)
     (hzt : z ≠ ⊤)
-    (hg : letI := p.params;
-      (1 - landFail) * z ^ Rpm.Cost.digestCallCost +
-        landFail * z ^ Rpm.Cost.digestCallCost * Mg ≤ Mg)
-    (hg1 : letI := p.params; z ^ Rpm.Cost.digestCallCost ≤ Mg)
+    (hg : letI := p.params; (1 - landFail) * z + landFail * z * Mg ≤ Mg) (hg1 : z ≤ Mg)
     (hc : letI := p.params; (1 - encodeFail) * z + encodeFail * z * Mc ≤ Mc) (hc1 : z ≤ Mc)
     (hmain : letI := p.params;
       ((p.limit + 1 : ℕ) : ℝ≥0∞) * freshBound z Mg Mc T + 2⁻¹ ^ 180 ≤ 2⁻¹ ^ 160)

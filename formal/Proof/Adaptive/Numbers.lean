@@ -18,9 +18,9 @@ namespace leanSphincs.Signing
 theorem real_mainN {rg rc z Mg Mc L : ℝ} {n N : ℕ} (hrg : 0 ≤ rg) (hrc : 0 ≤ rc) (hz : 1 ≤ z)
     (hMg : 0 ≤ Mg) (hMc : 0 ≤ Mc) (hL : 0 < L) (hlow : L ≤ z ^ n) (hup : z ^ n ≤ 2 ^ 250)
     (hg : (rg * z) ^ 2 ^ 32 ≤ (1 / 2) ^ 400) (hc : (rc * z) ^ 2 ^ 32 ≤ (1 / 2) ^ 400)
-    (h : ((N + 1 : ℕ) : ℝ) * ((Mg + 2 ^ 250 * (1 / 2) ^ 400) * z *
+    (h : ((N + 1 : ℕ) : ℝ) * ((Mg + 2 ^ 250 * (1 / 2) ^ 400) * z ^ 1 *
         (Mc + 2 ^ 250 * (1 / 2) ^ 400) ^ 3 / L) + 2⁻¹ ^ 180 ≤ 2⁻¹ ^ 160) :
-    ((N + 1 : ℕ) : ℝ) * ((Mg + z ^ n * (rg * z) ^ 2 ^ 32) * z *
+    ((N + 1 : ℕ) : ℝ) * ((Mg + z ^ n * (rg * z) ^ 2 ^ 32) * z ^ 1 *
         (Mc + z ^ n * (rc * z) ^ 2 ^ 32) ^ 3 / z ^ n) + 2⁻¹ ^ 180 ≤ 2⁻¹ ^ 160 := by
   have hz0 : 0 ≤ z := by linarith
   have h1 : z ^ n * (rg * z) ^ 2 ^ 32 ≤ 2 ^ 250 * (1 / 2) ^ 400 :=
@@ -35,25 +35,24 @@ theorem certificateN_of_real {rg rc z Mg Mc : ℝ} {T N : ℕ} (hrg0 : 0 ≤ rg)
     (hrc0 : 0 ≤ rc) (hrc1 : rc ≤ 1) (hz : 1 ≤ z)
     (hMg : (1 - rg) * z + rg * z * Mg ≤ Mg) (hzMg : z ≤ Mg)
     (hMc : (1 - rc) * z + rc * z * Mc ≤ Mc) (hzMc : z ≤ Mc)
-    (h : ((N + 1 : ℕ) : ℝ) * ((Mg + z ^ (T + 1) * (rg * z) ^ 2 ^ 32) * z *
+    (h : ((N + 1 : ℕ) : ℝ) * ((Mg + z ^ (T + 1) * (rg * z) ^ 2 ^ 32) * z ^ 1 *
         (Mc + z ^ (T + 1) * (rc * z) ^ 2 ^ 32) ^ 3 / z ^ (T + 1)) + 2⁻¹ ^ 180 ≤ 2⁻¹ ^ 160) :
     CertificateN (ENNReal.ofReal rg) (ENNReal.ofReal rc) T N := by
   have hz0 : 0 < z := by linarith
-  have hMg0 : 0 ≤ Mg := by nlinarith
+  have hMg0 : 0 ≤ Mg := by linarith
   have hMc0 : 0 ≤ Mc := by linarith
-  have fix : ∀ (w r M : ℝ), 0 ≤ w → 0 ≤ r → r ≤ 1 → 0 ≤ M → (1 - r) * w + r * w * M ≤ M →
-      (1 - ENNReal.ofReal r) * ENNReal.ofReal w +
-        ENNReal.ofReal r * ENNReal.ofReal w * ENNReal.ofReal M ≤ ENNReal.ofReal M := by
-    intro w r M hw0 hr0 hr1 hM0 hle
+  have fix : ∀ r M : ℝ, 0 ≤ r → r ≤ 1 → 0 ≤ M → (1 - r) * z + r * z * M ≤ M →
+      (1 - ENNReal.ofReal r) * ENNReal.ofReal z +
+        ENNReal.ofReal r * ENNReal.ofReal z * ENNReal.ofReal M ≤ ENNReal.ofReal M := by
+    intro r M hr0 hr1 hM0 hle
     rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ hr0, ← ENNReal.ofReal_mul (sub_nonneg.2 hr1),
-      ← ENNReal.ofReal_mul hr0, ← ENNReal.ofReal_mul (mul_nonneg hr0 hw0),
-      ← ENNReal.ofReal_add (mul_nonneg (sub_nonneg.2 hr1) hw0)
-        (mul_nonneg (mul_nonneg hr0 hw0) hM0)]
+      ← ENNReal.ofReal_mul hr0, ← ENNReal.ofReal_mul (mul_nonneg hr0 hz0.le),
+      ← ENNReal.ofReal_add (mul_nonneg (sub_nonneg.2 hr1) hz0.le)
+        (mul_nonneg (mul_nonneg hr0 hz0.le) hM0)]
     exact ENNReal.ofReal_le_ofReal hle
   refine ⟨ENNReal.ofReal z, ENNReal.ofReal Mg, ENNReal.ofReal Mc, ?_, ENNReal.ofReal_ne_top,
-    fix z rg Mg hz0.le hrg0 hrg1 hMg0 hMg,
-    ENNReal.ofReal_le_ofReal hzMg,
-    fix z rc Mc hz0.le hrc0 hrc1 hMc0 hMc, ENNReal.ofReal_le_ofReal hzMc, ?_⟩
+    fix rg Mg hrg0 hrg1 hMg0 hMg, ENNReal.ofReal_le_ofReal hzMg,
+    fix rc Mc hrc0 hrc1 hMc0 hMc, ENNReal.ofReal_le_ofReal hzMc, ?_⟩
   · rw [← ENNReal.ofReal_one]
     exact ENNReal.ofReal_le_ofReal hz
   · have key := ENNReal.ofReal_le_ofReal h

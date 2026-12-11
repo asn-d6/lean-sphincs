@@ -95,7 +95,7 @@ structure PoisEnvCert where
   jExp : ℕ
   sExp : ℕ
   jTail : ℕ
-  pW : List ℚ         -- length 16: upper bounds on `poisW mu n` for `n = 0..15`
+  pW : List ℚ         -- length 45: upper bounds on `poisW mu n` for `n = 0..44`
   pWLo : List ℚ       -- length 10: lower bounds on `poisW mu n` for `n = 0..9`
   pSmHi : ℚ
   pSmLo : ℚ
@@ -193,8 +193,8 @@ def checkPoisEnv (D H b k a N : ℕ) (env : PoisEnvCert) : Bool :=
 
 /-- Witness for a single-cell hinge `E[(Y - thr)_+]` or tail probability `Pr[Y > thr]` bound.
 - `mode = 0`: trivial bound (`cellMeanHi` for hinge, `1` for prob)
-- `mode = 1`: positive-tail Chernoff (`t > 0`), using `ClassLaw (T = 4)` on `n ∈ 6..9` when `var = 0`, quadratic MGF otherwise
-- `mode = 2`: negative-tail Chernoff (`t > 0`, hinge only), using `avgN_classLaw_antitone (T = 4)` on `n ∈ 6..9` when `var = 0` -/
+- `mode = 1`: positive-tail Chernoff (`t > 0`), using `ClassLaw (T = 4)` on `n ∈ 5..8` when `var = 0`, quadratic MGF otherwise
+- `mode = 2`: negative-tail Chernoff (`t > 0`, hinge only), using `avgN_classLaw_antitone (T = 4)` on `n ∈ 5..8` when `var = 0` -/
 structure ChernoffCert where
   mode : ℕ
   t : ℚ
@@ -208,7 +208,7 @@ structure ChernoffCert where
   negVal : ℚ      -- only used in `mode = 2`: upper bound on `E[(thr - Y)_+]`
   val : ℚ         -- claimed upper bound
 
-/-- Quadratic positive MGF upper bound at count `n` (`n ≤ 5` or `var ≠ 0`):
+/-- Quadratic positive MGF upper bound at count `n` (`n ≤ 4` or `var ≠ 0`):
 `1 + t * m1 + ((expUp(t * ymax) - 1 - t * ymax) / ymax^2) * m2`, returning excess above `1`. -/
 def quadPosExcess (D H k a var n sM : ℕ) (t : ℚ) : ℚ :=
   if n = 0 then 0
@@ -218,7 +218,7 @@ def quadPosExcess (D H k a var n sM : ℕ) (t : ℚ) : ℚ :=
     let a2 := (e - 1 - t * ym) / (ym * ym)
     rup (t * varM1Hi D H k a var n + a2 * varM2Hi D H k a var n) 64
 
-/-- ClassLaw (`T = 4`) positive MGF upper bound on `avgN (exp(t * yM_sc)) n 0` for `n ∈ 6..9`. -/
+/-- ClassLaw (`T = 4`) positive MGF upper bound on `avgN (exp(t * yM_sc)) n 0` for `n ∈ 5..8`. -/
 def classLawPosMGF (D H k a n sM : ℕ) (t : ℚ) : ℚ :=
   let den : ℚ := ((2 ^ a : ℚ) ^ (n * k))
   let sc : ℚ := (2 : ℚ) ^ (D - H) / (2 ^ a : ℚ) ^ k
@@ -235,7 +235,7 @@ def quadNegDeficit (D H k a var n : ℕ) (t : ℚ) : ℚ :=
     let d := t * varM1Lo D H k a var n - (t * t / 2) * varM2Hi D H k a var n
     if d ≤ 0 then 0 else rdown d 64
 
-/-- Antitone ClassLaw (`T = 4`) negative MGF upper bound on `avgN (exp(-t * yM_sc)) n 0` for `n ∈ 6..9`. -/
+/-- Antitone ClassLaw (`T = 4`) negative MGF upper bound on `avgN (exp(-t * yM_sc)) n 0` for `n ∈ 5..8`. -/
 def classLawNegMGF (D H k a n jE : ℕ) (t : ℚ) : ℚ :=
   let den : ℚ := ((2 ^ a : ℚ) ^ (n * k))
   let sc : ℚ := (2 : ℚ) ^ (D - H) / (2 ^ a : ℚ) ^ k

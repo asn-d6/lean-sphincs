@@ -103,15 +103,10 @@ theorem fcnt_search_succ {β γ : Type} (inputs : ℕ → HashInput) (decode : H
   | none => rfl
   | some v => exact congrArg _ (fcnt_map f T _ _)
 
-theorem searchWeight_of_mem_digest {x : HashInput} (h : x ∈ Signing.digestClass) :
+theorem searchWeight_of_mem {x : HashInput} (h : x ∈ Signing.searchClass) :
     Signing.searchWeight (.inl x) = 1 := by
-  rw [Signing.searchWeight, ite_eq_left (Signing.digestClass_subset_searchClass h),
-    Signing.length_of_mem_digestClass h]
-
-theorem searchWeight_of_mem_encoding {lay : Layer} {x : HashInput} (h : x ∈ Signing.encodingClass lay) :
-    Signing.searchWeight (.inl x) = 1 := by
-  rw [Signing.searchWeight, ite_eq_left (Signing.encodingClass_subset_searchClass lay h),
-    Signing.length_of_mem_encodingClass h]
+  rw [Signing.searchWeight]
+  exact ite_eq_left h
 
 /-- The computations of `sequenceDep` that returns a value: its count is at least their counts. -/
 theorem fcnt_sequenceDep : ∀ {k : ℕ} {α : Fin k → Type}
@@ -398,15 +393,15 @@ theorem randomizerTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (sk : Seed
       rw [hd, ← hidx]
       exact sign_landed_iff _
     rw [randomizerTries, fcnt_search_succ,
-      searchWeight_of_mem_digest (Signing.digestInputs_mem sk msg R0 t)]
+      searchWeight_of_mem
+      (Signing.digestClass_subset_searchClass (Signing.digestInputs_mem sk msg R0 t))]
     by_cases hl : Landed (blockIndex (f (Signing.digestInputs sk msg R0 t)))
     · rw [ite_eq_left (hcond.mpr hl)]
       omega
     · rw [ite_eq_right (fun h ↦ hl (hcond.mp h))]
       have hdec : Signing.landDecode (f (Signing.digestInputs sk msg R0 t)) = none := ite_eq_right hl
-      simp only [hdec]
-      have ih := randomizerTries_le hH sk msg R0 success n (t + 1) _ hnext
-      omega
+      rw [hdec]
+      exact Nat.add_le_add_left (randomizerTries_le hH sk msg R0 success n (t + 1) _ hnext) 1
 
 /-- The attempts of the spec's counter search are search queries of the proofs' search. -/
 theorem counterTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (P : PublicParameter) (lay : Layer)
@@ -427,8 +422,8 @@ theorem counterTries_le (hH : @Agree _ (idHash f) (idShake T) H T) (P : PublicPa
         Spec.T ↔ _
       rw [hd, List.sum_ofFn]
       exact Iff.rfl
-    rw [counterTries, fcnt_search_succ, searchWeight_of_mem_encoding
-      (Signing.encodeInput_mem P lay tree leaf M hM c)]
+    rw [counterTries, fcnt_search_succ, searchWeight_of_mem
+      (Signing.encodingClass_subset_searchClass lay (Signing.encodeInput_mem P lay tree leaf M hM c))]
     by_cases hv : TargetSum.Valid (TargetSum.outputEncoding
         (f (Completeness.encodeInput P lay tree leaf M c)))
     · rw [ite_eq_left (hcond.mpr hv)]

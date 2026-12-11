@@ -444,7 +444,7 @@ theorem leafOutput_hit (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
       targets parameter (graphTable f parameter seed labels) input := by
   obtain ⟨endpoints, hne, hmem, hout⟩ := h
   refine ⟨_, hmem, active_hit f parameter seed labels (.leaf lay tree leaf) hactive _
-    (by rw [leafPayload, Short.flatMap_bytes_length]; exact hashBytes_mul_ne (by rw [numChains_eq]; omega)) ?_ ?_⟩
+    (by rw [leafPayload, Short.flatMap_bytes_length]; exact hashBytes_mul_ne _) ?_ ?_⟩
   · rw [leaf_input f parameter seed labels hconsistent lay tree leaf hactive]
     intro heq
     exact hne (tweakableInput_injective heq).2.2
@@ -515,7 +515,7 @@ theorem forsException_hit (index : Index) (leaves : FTree → FLeaf) (opening : 
       exact hout
   · refine ⟨_, Fors.rootsInput_mem f parameter index leaves opening,
       active_hit' f parameter seed labels (.froots index) trivial _ ⟨_, rfl⟩
-        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; have := hashBytes_mul_ne Params.forsTrees_ne_five; omega) ?_ ?_⟩
+        (by rw [Fors.rootsInput, tweakableHashInput_length', rootsPayload, Short.flatMap_bytes_length]; have := hashBytes_mul_ne forsTrees; omega) ?_ ?_⟩
     · rw [froots_input_canonical f parameter seed labels hconsistent index]
       exact hroots.input_ne
     · rw [froots_value f parameter seed labels hconsistent index]

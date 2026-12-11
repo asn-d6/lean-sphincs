@@ -146,7 +146,7 @@ private theorem search_aux {β γ : Type} (inputs : ℕ → HashInput) (decode :
       show (inputs t).length / 136 + 1 = 1
       rw [Nat.div_eq_of_lt (hlen t)]
     have hsw : searchWeight (Sum.inl (inputs t)) = 1 := by
-      simp [searchWeight, hsearch t, Nat.div_eq_of_lt (hlen t)]
+      simp [searchWeight, hsearch t]
     have hrun := run_fresh_hash_bind (inputs t) (searchStep inputs decode success N t) c
       (hfresh t le_rfl (by omega))
     rw [hw, hsw] at hrun

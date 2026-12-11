@@ -28,10 +28,10 @@ It uses crude bounds on the costs of the two profiles, decided by evaluation: ke
 most `2^28` permutation calls, a signature at most `2^35`, a verification at most `2^11`.
 
 The bits for the two profiles at `2^10, 2^20, 2^30, 2^40` users, from the certificates of
-`Parameters/H28.lean`, are `harith_standard_users{10,20,30,40}` (138, 134, 130, 126 bits) and
-`harith_automated_users{10,20,30,40}` (139, 136, 133, 130 bits); the bounds on `coverMax` for
+`Parameters/H28.lean`, are `harith_standard_users{10,20,30,40}` (154, 149, 144, 140 bits) and
+`harith_automated_users{10,20,30,40}` (155, 151, 146, 143 bits); the bounds on `coverMax` for
 every number of users up to `2^ν` are `coverMax_standard_users{…}` and `coverMax_automated_users{…}`.
-The term `6 / 2^144 ≈ 2^-141.4` per hash call of `forgeryBound` caps the bits even for one user.
+The term `6 / 2^160 ≈ 2^-157.4` per hash call of `forgeryBound` caps the bits even for one user.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -260,7 +260,7 @@ theorem Fors.coverMax_le_users {k a : ℕ} {table : List (List (ℕ × ℕ))}
 For each profile and `ν ∈ {10, 20, 30, 40}`: the bound on `coverMax` for every number of users up
 to `2^ν` from the certificate of `Parameters/H28.lean`, and the hypothesis `harith` of
 `stronglyUnforgeable_signMode_of_muRom_accept` with the largest number of bits that `GivesBits`
-holds for at that bound (one more bit fails already for `c + 6 / 2^144`). -/
+holds for at that bound (one more bit fails already for `c + 6 / 2^160`). -/
 
 /-- The largest covered fraction of the standard profile (`h = 28`, `2^20` kept FORS instances,
 `89600` signatures) among at most `2^10` users is at most `701 / 1000 / 2 ^ 154`. -/

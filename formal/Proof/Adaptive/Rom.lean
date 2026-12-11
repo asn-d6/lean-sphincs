@@ -154,18 +154,17 @@ noncomputable def adaptivePotential (z V G : ℝ≥0∞) (B : ℕ) (sk : Seeded.
 
 /-- The potential does not grow on average at a fresh query that keeps `Members` within `B - 1`. -/
 theorem adaptivePotential_step {z Mg V : ℝ≥0∞} (hz : 1 ≤ z) (hV : 1 ≤ V)
-    (hg : (1 - landFail) * z ^ digestCallCost + landFail * z ^ digestCallCost * Mg ≤ Mg)
-    (hg1 : z ^ digestCallCost ≤ Mg) (B : ℕ)
+    (hg : (1 - landFail) * z + landFail * z * Mg ≤ Mg) (hg1 : z ≤ Mg) (B : ℕ)
     (sk : Seeded.SecretKey) (t : (RoSpec HashOutput ShakeOutput).Domain) (c : Cache) (hc : c t = none)
     (hgood : ∀ u, (Members sk (c.cacheQuery t u)).Finite ∧ (Members sk (c.cacheQuery t u)).ncard + 1 ≤ B) :
     ∑' u, Pr{let v ← ($ᵗ (RoSpec HashOutput ShakeOutput).Range t :
         ProbComp ((RoSpec HashOutput ShakeOutput).Range t))}[v = u] *
-      adaptivePotential z V ((Mg + V * (landFail * z ^ digestCallCost) ^ digestAttemptLimit) *
+      adaptivePotential z V ((Mg + V * (landFail * z) ^ digestAttemptLimit) *
         z ^ (digestCalls * digestCallCost)) B sk (c.cacheQuery t u) ≤
-      adaptivePotential z V ((Mg + V * (landFail * z ^ digestCallCost) ^ digestAttemptLimit) *
+      adaptivePotential z V ((Mg + V * (landFail * z) ^ digestAttemptLimit) *
         z ^ (digestCalls * digestCallCost)) B sk c := by
   classical
-  set G := (Mg + V * (landFail * z ^ digestCallCost) ^ digestAttemptLimit) * z ^ (digestCalls * digestCallCost)
+  set G := (Mg + V * (landFail * z) ^ digestAttemptLimit) * z ^ (digestCalls * digestCallCost)
   set p : (RoSpec HashOutput ShakeOutput).Range t → ℝ≥0∞ := fun u ↦
     Pr{let v ← ($ᵗ (RoSpec HashOutput ShakeOutput).Range t :
       ProbComp ((RoSpec HashOutput ShakeOutput).Range t))}[v = u] with hp
@@ -253,11 +252,10 @@ theorem adaptivePotential_step {z Mg V : ℝ≥0∞} (hz : 1 ≤ z) (hV : 1 ≤ 
 
 /-- The final signature's mean is at most the potential, with a unit of budget left. -/
 theorem signMean_le_adaptivePotential {z Mg V : ℝ≥0∞} (hz : 1 ≤ z) (hV : 1 ≤ V)
-    (hg : (1 - landFail) * z ^ digestCallCost + landFail * z ^ digestCallCost * Mg ≤ Mg)
-    (hg1 : z ^ digestCallCost ≤ Mg) (B : ℕ)
+    (hg : (1 - landFail) * z + landFail * z * Mg ≤ Mg) (hg1 : z ≤ Mg) (B : ℕ)
     (sk : Seeded.SecretKey) (m : Message) (c : Cache)
     (hB : (Members sk c).ncard + 1 ≤ B) :
-    signMean z V sk m c ≤ adaptivePotential z V ((Mg + V * (landFail * z ^ digestCallCost) ^ digestAttemptLimit) *
+    signMean z V sk m c ≤ adaptivePotential z V ((Mg + V * (landFail * z) ^ digestAttemptLimit) *
         z ^ (digestCalls * digestCallCost)) B sk c := by
   classical
   unfold adaptivePotential
@@ -301,8 +299,7 @@ theorem prEvent_slow_le_signMean {z : ℝ≥0∞} (hz : 1 ≤ z) (hzt : z ≠ �
 /-- The game of `adaptiveScheme` with the two random oracles: an adversary that makes at most `q` own
 hash queries and `N` signing requests wins with chance at most `(q + N + 1)` fresh bounds. -/
 theorem rom_adaptive_le (T : ℕ) {z Mg Mc : ℝ≥0∞} (hz : 1 ≤ z) (hzt : z ≠ ⊤)
-    (hg : (1 - landFail) * z ^ digestCallCost + landFail * z ^ digestCallCost * Mg ≤ Mg)
-    (hg1 : z ^ digestCallCost ≤ Mg)
+    (hg : (1 - landFail) * z + landFail * z * Mg ≤ Mg) (hg1 : z ≤ Mg)
     (hc : (1 - encodeFail) * z + encodeFail * z * Mc ≤ Mc) (hc1 : z ≤ Mc) (q N : ℕ)
     (main : PublicKey × Seeded.SecretKey →
       OracleComp (World HashOutput ShakeOutput + (Message →ₒ Option Signature)) Message)
@@ -313,7 +310,7 @@ theorem rom_adaptive_le (T : ℕ) {z Mg Mc : ℝ≥0∞} (hz : 1 ≤ z) (hzt : z
   classical
   set V := z ^ (T + 1) with hVdef
   have hV : 1 ≤ V := one_le_pow₀ hz
-  set G := (Mg + V * (landFail * z ^ digestCallCost) ^ digestAttemptLimit) * z ^ (digestCalls * digestCallCost) with hGdef
+  set G := (Mg + V * (landFail * z) ^ digestAttemptLimit) * z ^ (digestCalls * digestCallCost) with hGdef
   set B := q + N + 1 with hBdef
   -- the experiment as a run with the lazy oracles
   have hexp : Pr{let r ← romExperiment shakeXofReading.cut (adaptiveScheme T) main}[r.1 = true] =

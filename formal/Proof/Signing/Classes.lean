@@ -52,17 +52,17 @@ theorem AllIn.sequenceFin {A : Set HashInput} {n : ℕ} (computation : Fin n →
 
 /-! ### The signer's steps -/
 
-/-- A tweakable input outside the encodings, on `k ≠ 5` hash values, is in `tweakClass`. -/
+/-- A tweakable input outside the encodings, on `k` hash values, is in `tweakClass`. -/
 theorem mem_tweakClass (P : PublicParameter) (d : HashDomain) (p : HashInput) (k : ℕ)
-    (hd : ∀ lay tree leaf, d ≠ .encoding lay tree leaf) (hk : k ≠ 5) (hp : p.length = hashBytes * k) :
+    (hd : ∀ lay tree leaf, d ≠ .encoding lay tree leaf) (hp : p.length = hashBytes * k) :
     tweakableHashInput P d p ∈ tweakClass :=
-  ⟨P, d, p, k, hd, hk, hp, rfl⟩
+  ⟨P, d, p, k, hd, hp, rfl⟩
 
-/-- A tweakable hash outside the encodings, on `k ≠ 5` hash values. -/
+/-- A tweakable hash outside the encodings, on `k` hash values. -/
 theorem AllIn.tweak (P : PublicParameter) (d : HashDomain) (p : HashInput) (k : ℕ)
-    (hd : ∀ lay tree leaf, d ≠ .encoding lay tree leaf) (hk : k ≠ 5) (hp : p.length = hashBytes * k) :
+    (hd : ∀ lay tree leaf, d ≠ .encoding lay tree leaf) (hp : p.length = hashBytes * k) :
     AllIn tweakClass (Concrete.tweakableHash P d p : OracleComp TwoHash Digest) :=
-  AllIn.tweakableHash (mem_tweakClass P d p k hd hk hp)
+  AllIn.tweakableHash (mem_tweakClass P d p k hd hp)
 
 theorem AllIn.chainWalk (P : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (chainIdx : ChainIndex) (start : ℕ) :
@@ -73,7 +73,7 @@ theorem AllIn.chainWalk (P : PublicParameter) (lay : Layer) (tree : TreeIndex)
       rw [Concrete.chainWalk]
       refine (AllIn.chainWalk P lay tree leaf chainIdx start steps value).bind fun previous ↦ ?_
       split
-      · exact AllIn.tweak _ _ _ 1 (by simp) (by decide) (by rw [Nat.mul_one]; exact bytesLE_length _ _)
+      · exact AllIn.tweak _ _ _ 1 (by simp) (by rw [Nat.mul_one]; exact bytesLE_length _ _)
       · exact AllIn.pure _ _
 
 theorem AllIn.otsSecrets (P : PublicParameter) (lay : Layer) (tree : TreeIndex)
@@ -94,14 +94,14 @@ theorem AllIn.oneTimePublicKey (P : PublicParameter) (lay : Layer) (tree : TreeI
 theorem AllIn.leafHash (P : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (endpoints : ChainIndex → Digest) :
     AllIn tweakClass (Concrete.leafHash P lay tree leaf endpoints : OracleComp TwoHash Digest) :=
-  AllIn.tweak _ _ _ numChains (by simp) (by rw [numChains_eq]; decide) (Security.Short.leafPayload_length endpoints)
+  AllIn.tweak _ _ _ numChains (by simp) (Security.Short.leafPayload_length endpoints)
 
 /-- A node hash outside the encodings. -/
 theorem AllIn.nodeHash (P : PublicParameter) (d : HashDomain) (left right : Digest)
     (hd : ∀ lay tree leaf, d ≠ .encoding lay tree leaf) :
     AllIn tweakClass (Concrete.tweakableHash P d (nodePayload left right) :
       OracleComp TwoHash Digest) :=
-  AllIn.tweak _ _ _ 2 hd (by decide) (by rw [Security.Short.nodePayload_length, Nat.mul_comm])
+  AllIn.tweak _ _ _ 2 hd (by rw [Security.Short.nodePayload_length, Nat.mul_comm])
 
 theorem AllIn.treeNodeHash (P : PublicParameter) (lay : Layer) (tree : TreeIndex) (level nodeIdx : ℕ)
     (left right : Digest) :
@@ -174,7 +174,7 @@ theorem AllIn.keygenFromSeed (seed : MasterSeed) :
 theorem AllIn.forsLeafHash (P : PublicParameter) (index : Index) (κ : FTree)
     (leaf : FLeaf) (secret : Digest) :
     AllIn tweakClass (Concrete.forsLeafHash P index κ leaf secret : OracleComp TwoHash Digest) :=
-  AllIn.tweak _ _ _ 1 (by simp) (by decide) (by rw [Nat.mul_one]; exact bytesLE_length _ _)
+  AllIn.tweak _ _ _ 1 (by simp) (by rw [Nat.mul_one]; exact bytesLE_length _ _)
 
 theorem AllIn.forsSecrets (P : PublicParameter) (index : Index) (κ : FTree) (seed : MasterSeed) :
     AllIn tweakClass (Seeded.forsSecrets P index κ seed : OracleComp TwoHash (FLeaf → Digest)) := by
@@ -209,7 +209,7 @@ theorem AllIn.forsOpen (P : PublicParameter) (index : Index) (leaves : FTree →
 
 theorem AllIn.forsRootsHash (P : PublicParameter) (index : Index) (roots : FTree → Digest) :
     AllIn tweakClass (Concrete.forsRootsHash P index roots : OracleComp TwoHash ForsKey) :=
-  AllIn.tweak _ _ _ forsTrees (by simp) Params.forsTrees_ne_five (Security.Short.rootsPayload_length roots)
+  AllIn.tweak _ _ _ forsTrees (by simp) (Security.Short.rootsPayload_length roots)
 
 theorem AllIn.forsKey (P : PublicParameter) (index : Index) (seed : MasterSeed) :
     AllIn tweakClass (Seeded.forsKey P index seed : OracleComp TwoHash ForsKey) := by
@@ -279,16 +279,16 @@ theorem length_of_mem_encodingClass {lay : Layer} {x : HashInput} (hx : x ∈ en
 theorem not_mem_digestClass_of_mem_tweakClass {x : HashInput} (hx : x ∈ tweakClass) :
     x ∉ digestClass := by
   rintro ⟨P', root, m, R, h⟩
-  obtain ⟨P, d, p, k, -, hk5, hp, rfl⟩ := hx
+  obtain ⟨P, d, p, k, -, hp, rfl⟩ := hx
   have := congrArg List.length h
   rw [Security.messageDigestInput_length', Security.tweakableHashInput_length', hp] at this
-  have := Security.hashBytes_mul_ne hk5
+  have := Security.hashBytes_mul_ne k
   omega
 
 theorem not_mem_encodingClass_of_mem_tweakClass (lay : Layer) {x : HashInput}
     (hx : x ∈ tweakClass) : x ∉ encodingClass lay := by
   rintro ⟨P', tree, leaf, msg, c, hmsg, h⟩
-  obtain ⟨P, d, p, k, hd, -, hp, rfl⟩ := hx
+  obtain ⟨P, d, p, k, hd, hp, rfl⟩ := hx
   obtain ⟨hf, -, -⟩ := Security.tweakableInput_injective h
   cases d <;>
     first

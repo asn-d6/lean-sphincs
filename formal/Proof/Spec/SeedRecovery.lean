@@ -257,8 +257,7 @@ theorem sign_calls_ge (H : Hashes Id) (hH : H.Sized) (sk : SecretKey) (hsk : sk.
           omega
   next hno =>
     have hnone : (r R0).1 = none := sign_none3 hno
-    have h1 := hrc R0
-    have h2 := hrn R0 hnone
+    have h1 := (hrc R0).trans (hrn R0 hnone)
     omega
 
 /-- Signing under any generated key of `Spec.scheme p` makes at least `76,663` calls of `π`. -/
@@ -274,47 +273,46 @@ theorem sign_min_cost (p : Profile) : SignMinCost (scheme p) 76663 := by
 
 /-! ## Arithmetic closing and the 236-bit theorem -/
 
-private theorem seedRecovery_arith {Qh Qp q : ℕ} (hq : q < 2 ^ 236)
-    (hQh : Qh ≤ 224_100 * q) (hQp : Qp ≤ 280_124 * q) :
-    ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * Qh / 2 ^ 320 + (Qp : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤
+private theorem seedRecovery_arith {Q q : ℕ} (hq : q < 2 ^ 236) (hQ : Q ≤ 224_100 * q) :
+    ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * Q / 2 ^ 320 + (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤
       (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 236 := by
-  have hnat : (2 * 2 ^ 64 + 35) * 2 ^ 189 * Qh + Qp ^ 2 ≤ 2 ^ 273 * q := by
-    have hconst : (2 * 2 ^ 64 + 35) * 224_100 + 280_124 ^ 2 * 2 ^ 47 ≤ 2 ^ 84 := by decide
-    have h1 : (2 * 2 ^ 64 + 35) * 2 ^ 189 * Qh ≤ (2 * 2 ^ 64 + 35) * 224_100 * 2 ^ 189 * q := by
-      have := Nat.mul_le_mul_left ((2 * 2 ^ 64 + 35) * 2 ^ 189) hQh
-      calc (2 * 2 ^ 64 + 35) * 2 ^ 189 * Qh
+  have hnat : (2 * 2 ^ 64 + 35) * 2 ^ 189 * Q + Q ^ 2 ≤ 2 ^ 273 * q := by
+    have hconst : (2 * 2 ^ 64 + 35) * 224_100 + 224_100 ^ 2 * 2 ^ 47 ≤ 2 ^ 84 := by decide
+    have h1 : (2 * 2 ^ 64 + 35) * 2 ^ 189 * Q ≤ (2 * 2 ^ 64 + 35) * 224_100 * 2 ^ 189 * q := by
+      have := Nat.mul_le_mul_left ((2 * 2 ^ 64 + 35) * 2 ^ 189) hQ
+      calc (2 * 2 ^ 64 + 35) * 2 ^ 189 * Q
           ≤ (2 * 2 ^ 64 + 35) * 2 ^ 189 * (224_100 * q) := this
         _ = (2 * 2 ^ 64 + 35) * 224_100 * 2 ^ 189 * q := by ring
-    have h2 : Qp ^ 2 ≤ 280_124 ^ 2 * 2 ^ 47 * 2 ^ 189 * q := by
-      have hsq : Qp ^ 2 ≤ (280_124 * q) ^ 2 := Nat.pow_le_pow_left hQp 2
+    have h2 : Q ^ 2 ≤ 224_100 ^ 2 * 2 ^ 47 * 2 ^ 189 * q := by
+      have hsq : Q ^ 2 ≤ (224_100 * q) ^ 2 := Nat.pow_le_pow_left hQ 2
       have hql : q ≤ 2 ^ 236 := hq.le
-      calc Qp ^ 2 ≤ (280_124 * q) ^ 2 := hsq
-        _ = 280_124 ^ 2 * q * q := by ring
-        _ ≤ 280_124 ^ 2 * 2 ^ 236 * q := by
-            have := Nat.mul_le_mul_right q (Nat.mul_le_mul_left (280_124 ^ 2) hql)
+      calc Q ^ 2 ≤ (224_100 * q) ^ 2 := hsq
+        _ = 224_100 ^ 2 * q * q := by ring
+        _ ≤ 224_100 ^ 2 * 2 ^ 236 * q := by
+            have := Nat.mul_le_mul_right q (Nat.mul_le_mul_left (224_100 ^ 2) hql)
             simpa [Nat.mul_assoc] using this
-        _ = 280_124 ^ 2 * 2 ^ 47 * 2 ^ 189 * q := by ring
-    have h3 : ((2 * 2 ^ 64 + 35) * 224_100 + 280_124 ^ 2 * 2 ^ 47) * 2 ^ 189 * q ≤
+        _ = 224_100 ^ 2 * 2 ^ 47 * 2 ^ 189 * q := by ring
+    have h3 : ((2 * 2 ^ 64 + 35) * 224_100 + 224_100 ^ 2 * 2 ^ 47) * 2 ^ 189 * q ≤
         2 ^ 84 * 2 ^ 189 * q :=
       Nat.mul_le_mul_right q (Nat.mul_le_mul_right (2 ^ 189) hconst)
-    calc (2 * 2 ^ 64 + 35) * 2 ^ 189 * Qh + Qp ^ 2
-        ≤ (2 * 2 ^ 64 + 35) * 224_100 * 2 ^ 189 * q + 280_124 ^ 2 * 2 ^ 47 * 2 ^ 189 * q :=
+    calc (2 * 2 ^ 64 + 35) * 2 ^ 189 * Q + Q ^ 2
+        ≤ (2 * 2 ^ 64 + 35) * 224_100 * 2 ^ 189 * q + 224_100 ^ 2 * 2 ^ 47 * 2 ^ 189 * q :=
           Nat.add_le_add h1 h2
-      _ = ((2 * 2 ^ 64 + 35) * 224_100 + 280_124 ^ 2 * 2 ^ 47) * 2 ^ 189 * q := by ring
+      _ = ((2 * 2 ^ 64 + 35) * 224_100 + 224_100 ^ 2 * 2 ^ 47) * 2 ^ 189 * q := by ring
       _ ≤ 2 ^ 84 * 2 ^ 189 * q := h3
       _ = 2 ^ 273 * q := by rw [← pow_add]
   have hcan189 : (2 : ℝ≥0∞) ^ 189 * (2 : ℝ≥0∞)⁻¹ ^ 189 = 1 := by
     rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
   have hcan273 : (2 : ℝ≥0∞) ^ 273 * (2 : ℝ≥0∞)⁻¹ ^ 273 = 1 := by
     rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
-  have hterm1 : ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * Qh / 2 ^ 320 =
-      (((2 * 2 ^ 64 + 35) * 2 ^ 189 * Qh : ℕ) : ℝ≥0∞) / 2 ^ 509 := by
+  have hterm1 : ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * Q / 2 ^ 320 =
+      (((2 * 2 ^ 64 + 35) * 2 ^ 189 * Q : ℕ) : ℝ≥0∞) / 2 ^ 509 := by
     simp only [div_eq_mul_inv, ENNReal.inv_pow, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
     rw [show (509 : ℕ) = 189 + 320 from rfl, pow_add]
-    calc ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * (Qh : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320
+    calc ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320
         = ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 189 * (2 : ℝ≥0∞)⁻¹ ^ 189) *
-            (Qh : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 := by rw [hcan189, mul_one]
-      _ = ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * 2 ^ 189 * (Qh : ℝ≥0∞) *
+            (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 := by rw [hcan189, mul_one]
+      _ = ((2 * 2 ^ 64 + 35 : ℕ) : ℝ≥0∞) * 2 ^ 189 * (Q : ℝ≥0∞) *
             ((2 : ℝ≥0∞)⁻¹ ^ 189 * (2 : ℝ≥0∞)⁻¹ ^ 320) := by ring
   have hrhs : (q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 236 = ((2 ^ 273 * q : ℕ) : ℝ≥0∞) / 2 ^ 509 := by
     simp only [div_eq_mul_inv, ENNReal.inv_pow, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
@@ -348,9 +346,9 @@ theorem seedRecoveryResistant (p : Profile) :
     have hScost : Rpm.Cost.signCost ≤ 17_180_024_328 := by cases p <;> decide +kernel
     set b₁ := q - keygenCalls p.b
     set b₂ := (q - keygenCalls p.b) / 76663
-    set Qp := Rpm.Cost.keygenCost + (b₁ + Rpm.Cost.signCost * b₂) + Rpm.Cost.keygenCost
-    have hmul : 76663 * b₂ ≤ q - keygenCalls p.b := Nat.mul_div_le _ _
-    have hQh : Qp ≤ 224_100 * q := by
+    set Q := Rpm.Cost.keygenCost + (b₁ + Rpm.Cost.signCost * b₂) + Rpm.Cost.keygenCost
+    have hQ : Q ≤ 224_100 * q := by
+      have hmul : 76663 * b₂ ≤ q - keygenCalls p.b := Nat.mul_div_le _ _
       have hs : Rpm.Cost.signCost * b₂ ≤ 224_098 * (q - keygenCalls p.b) := by
         calc Rpm.Cost.signCost * b₂
             ≤ 17_180_024_328 * b₂ := Nat.mul_le_mul_right b₂ hScost
@@ -360,7 +358,6 @@ theorem seedRecoveryResistant (p : Profile) :
       have hs' : Rpm.Cost.signCost * b₂ ≤ 224_098 * q :=
         hs.trans (Nat.mul_le_mul_left 224_098 (Nat.sub_le _ _))
       omega
-    have hQp : Qp ≤ 280_124 * q := hQh.trans (Nat.mul_le_mul_right q (by decide))
     have hstep1 := hle hKq
     have hstep2 := (encoding p).seedRecovery encPublicKey_injective
       (fun pk ↦ truncate (oneKeySeedAdversary adversary pk) b₁ b₂)
@@ -370,7 +367,7 @@ theorem seedRecoveryResistant (p : Profile) :
         (translate_ownCalls _ _) (truncate_permutationCost _ _ _)))
       (fun pk ↦ isWeightBound_map _ (isWeightBound_simulateQ _ _ _
         (translate_signingRequests _ _) (truncate_signingCost _ _ _)))
-    exact (hstep1.trans hstep2).trans (hstep3.trans (seedRecovery_arith hbig hQh hQp))
+    exact (hstep1.trans hstep2).trans (hstep3.trans (seedRecovery_arith hbig hQ))
   · rw [hzero hKq]
     exact bot_le
 

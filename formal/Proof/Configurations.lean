@@ -105,11 +105,11 @@ theorem permutations_chainWalk (f : QueryImpl SchemeHashSpec Id) (parameter : Pu
 /-- A SHAKE256 derivation `P ‖ ADRS ‖ S` (`n + 54` bytes), read to `read`. -/
 abbrev deriveCost (read : ShakeRead) : Nat := shakeCallCost (hashBytes + 54) read
 
-/-- The hash of a WOTS+C public key over its `v` chain ends: `n + 22 + n v` bytes (688, 6 permutations). -/
+/-- The hash of a WOTS+C public key over its `v` chain ends: `n + 22 + n v` bytes (842, 7 permutations). -/
 abbrev leafHashCost : Nat := callCost (hashBytes + 22 + hashBytes * numChains)
 
 /-- One one-time leaf of key generation: the SHAKE256 derivation of its chain starts, its
-`v (w - 1)` chain steps and its leaf hash, `5 + 540 + 6 = 551` permutations. -/
+`v (w - 1)` chain steps and its leaf hash, `6 + 600 + 7 = 613` permutations. -/
 def keygenLeafCost : Nat :=
   deriveCost .chains + numChains * (chainLength - 1) * stepCost + leafHashCost
 
