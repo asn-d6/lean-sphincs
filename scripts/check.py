@@ -70,6 +70,8 @@ figures = {
     "LIMIT_STANDARD": S.LIMITS[standard["kept"]], "LIMIT_AUTOMATED": S.LIMITS[automated["kept"]],
     "PARAMETERS": parameters("standardUsersKey", standard) + "\n" + parameters("automatedUsersKey", automated),
 }
+for bits, limits in S.LOWER_LIMITS.items():
+    figures[f"LIMIT_STANDARD_{bits}"], figures[f"LIMIT_AUTOMATED_{bits}"] = limits[standard["kept"]], limits[automated["kept"]]
 statements = read("scripts", "StatementsCheck.lean.in")
 for name, value in figures.items():
     statements = statements.replace("@%s@" % name, str(value))

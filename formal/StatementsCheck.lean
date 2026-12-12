@@ -25,6 +25,34 @@ info: leanSphincs.unforgeabilityAutomatedUsers : leanSphincs.Model.StronglyUnfor
 #check @leanSphincs.unforgeabilityAutomatedUsers
 
 /--
+info: leanSphincs.unforgeabilityStandardUsersLowerBits : leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 1
+    [({leanSphincs.Model.QueryKind.signTarget}, 842300)]
+    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 144 ∧
+  leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 1
+      [({leanSphincs.Model.QueryKind.signTarget}, 2880000)]
+      {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 128 ∧
+    leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 1
+      [({leanSphincs.Model.QueryKind.signTarget}, 4684000)]
+      {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 100
+-/
+#guard_msgs (whitespace := lax) in
+#check @leanSphincs.unforgeabilityStandardUsersLowerBits
+
+/--
+info: leanSphincs.unforgeabilityAutomatedUsersLowerBits : leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) 1
+    [({leanSphincs.Model.QueryKind.signTarget}, 88970000)]
+    {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 144 ∧
+  leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) 1
+      [({leanSphincs.Model.QueryKind.signTarget}, 454300000)]
+      {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 128 ∧
+    leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) 1
+      [({leanSphincs.Model.QueryKind.signTarget}, 1044000000)]
+      {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 100
+-/
+#guard_msgs (whitespace := lax) in
+#check @leanSphincs.unforgeabilityAutomatedUsersLowerBits
+
+/--
 info: leanSphincs.multiUserUnforgeabilityStandardUsers : ∀ (k : ℕ),
   leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ k)
     [({leanSphincs.Model.QueryKind.signTarget}, 89600)]
