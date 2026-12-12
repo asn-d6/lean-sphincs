@@ -29,10 +29,10 @@ info: leanSphincs.unforgeabilityStandardUsersLowerBits : leanSphincs.Model.Stron
     [({leanSphincs.Model.QueryKind.signTarget}, 842300)]
     {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 144 ∧
   leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 1
-      [({leanSphincs.Model.QueryKind.signTarget}, 2880000)]
+      [({leanSphincs.Model.QueryKind.signTarget}, 3343000)]
       {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 128 ∧
     leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 1
-      [({leanSphincs.Model.QueryKind.signTarget}, 4684000)]
+      [({leanSphincs.Model.QueryKind.signTarget}, 18860000)]
       {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 100
 -/
 #guard_msgs (whitespace := lax) in
@@ -46,7 +46,7 @@ info: leanSphincs.unforgeabilityAutomatedUsersLowerBits : leanSphincs.Model.Stro
       [({leanSphincs.Model.QueryKind.signTarget}, 454300000)]
       {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 128 ∧
     leanSphincs.Model.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) 1
-      [({leanSphincs.Model.QueryKind.signTarget}, 1044000000)]
+      [({leanSphincs.Model.QueryKind.signTarget}, 3114000000)]
       {leanSphincs.Model.QueryKind.direct, leanSphincs.Model.QueryKind.verifier} 100
 -/
 #guard_msgs (whitespace := lax) in

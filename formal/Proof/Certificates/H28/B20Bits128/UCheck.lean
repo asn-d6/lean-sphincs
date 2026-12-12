@@ -14,7 +14,7 @@ namespace leanSphincs.Security.Unified
 
 set_option maxHeartbeats 0
 
-theorem cert_h28_b20_bits128_ok : checkUnifiedCertAt 160 128 40 28 20 17 10 2880000 cert_h28_b20_bits128 = true :=
+theorem cert_h28_b20_bits128_ok : checkUnifiedCertAt 160 128 40 28 20 17 10 3343000 cert_h28_b20_bits128 = true :=
   checkUnifiedCertAt_of_parts (by decide) (by decide) (by decide)
     envExc_h28_b20_bits128_ok envDelta_h28_b20_bits128_ok
     excTabs_h28_b20_bits128_0_ok

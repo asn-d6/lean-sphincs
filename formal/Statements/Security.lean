@@ -157,7 +157,7 @@ theorem multiUserUnforgeabilityAutomatedSignMode :
     MultiUser.stronglyUnforgeable_automated_users30, MultiUser.stronglyUnforgeable_automated_users40⟩
 
 /-- The standard profile below 159 bits, for one user in the counting mode `{direct, verifier}`: it keeps
-144 bits up to 842,300 signing requests, 128 bits up to 2,880,000 and 100 bits up to 4,684,000. For every
+144 bits up to 842,300 signing requests, 128 bits up to 3,343,000 and 100 bits up to 18,860,000. For every
 adversary and every `q ≥ 1`, the probability that the adversary forges with at most that many signing requests
 and with at most `q` calls of `π` and `π⁻¹`, its own and those of the final verification, is at most
 `q · 2^-bits`. -/
@@ -169,12 +169,12 @@ theorem unforgeabilityStandardUsersLowerBits :
       (securityBits := 144) ∧
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 1)
-      (bounds := [({.signTarget}, 2_880_000)])
+      (bounds := [({.signTarget}, 3_343_000)])
       (mode := {.direct, .verifier})
       (securityBits := 128) ∧
     StronglyUnforgeable (Spec.scheme .standard)
       (maxUsers := 1)
-      (bounds := [({.signTarget}, 4_684_000)])
+      (bounds := [({.signTarget}, 18_860_000)])
       (mode := {.direct, .verifier})
       (securityBits := 100) :=
   ⟨Transfer.stronglyUnforgeable_one _ <|
@@ -185,7 +185,7 @@ theorem unforgeabilityStandardUsersLowerBits :
       stronglyUnforgeable_directVerifier Spec.standardUsers100 (Spec.verify_accept_calls .standard) le_rfl⟩
 
 /-- The automated profile below 159 bits, for one user in the counting mode `{direct, verifier}`: it keeps
-144 bits up to 88,970,000 signing requests, 128 bits up to 454,300,000 and 100 bits up to 1,044,000,000, as
+144 bits up to 88,970,000 signing requests, 128 bits up to 454,300,000 and 100 bits up to 3,114,000,000, as
 `unforgeabilityStandardUsersLowerBits`. -/
 theorem unforgeabilityAutomatedUsersLowerBits :
     StronglyUnforgeable (Spec.scheme .automated)
@@ -200,7 +200,7 @@ theorem unforgeabilityAutomatedUsersLowerBits :
       (securityBits := 128) ∧
     StronglyUnforgeable (Spec.scheme .automated)
       (maxUsers := 1)
-      (bounds := [({.signTarget}, 1_044_000_000)])
+      (bounds := [({.signTarget}, 3_114_000_000)])
       (mode := {.direct, .verifier})
       (securityBits := 100) :=
   ⟨Transfer.stronglyUnforgeable_one _ <|

@@ -46,7 +46,7 @@ structure PoisEnvProps [Params] (env : PoisEnvCert) : Prop where
   htail_lt1 : env.tail < 1
   hpois_tail : ∑ s ∈ Finset.range (signatureLimit + env.kMax),
       poisW ((Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0) * envMu env) s ≤ ENNReal.ofReal (env.tail : ℝ)
-  hpW_len : env.pW.length = 45
+  hpW_len : 45 ≤ env.pW.length
   hpW_nn : ∀ n < 45, (0 : ℚ) ≤ env.pW.getD n 0
   hpW_ge : ∀ n < 45, poisW (envMu env) n ≤ ENNReal.ofReal (env.pW.getD n 0 : ℝ)
   hpWLo_len : env.pWLo.length = 10
@@ -818,34 +818,39 @@ theorem sum_toFinset_of_nodup {α M : Type*} [DecidableEq α] [AddCommMonoid M]
       rw [List.map_cons, List.sum_cons, List.length_cons, Finset.sum_range_succ', ih (List.nodup_cons.1 hnd).2]
       simp [add_comm]
 
-theorem pR_tail_le (μ : ℝ≥0) (hμ45 : (μ : ℝ) < 45) (w44 : ℝ) (hw44 : pR (μ : ℝ) 44 ≤ w44) :
-    ∑' j : ℕ, poisW μ (44 + j) ≤ ENNReal.ofReal (w44 / (1 - (μ : ℝ) / 45)) := by
+theorem pR_tail_le (μ : ℝ≥0) (T : ℕ) (hμT : (μ : ℝ) < (T : ℝ) + 1) (wT : ℝ) (hwT : pR (μ : ℝ) T ≤ wT) :
+    ∑' j : ℕ, poisW μ (T + j) ≤ ENNReal.ofReal (wT / (1 - (μ : ℝ) / ((T : ℝ) + 1))) := by
   have hμ0 : (0 : ℝ) ≤ μ := μ.2
-  have h1m : 0 < 1 - (μ : ℝ) / 45 := by linarith
-  have hterm : ∀ j : ℕ, poisW μ (44 + j) ≤ ENNReal.ofReal (w44 * ((μ : ℝ) / 45) ^ j) := by
+  have hT1 : (0 : ℝ) < (T : ℝ) + 1 := by positivity
+  have hr1 : (μ : ℝ) / ((T : ℝ) + 1) < 1 := (div_lt_one hT1).2 hμT
+  have hr0 : (0 : ℝ) ≤ (μ : ℝ) / ((T : ℝ) + 1) := div_nonneg hμ0 hT1.le
+  have hterm : ∀ j : ℕ, poisW μ (T + j) ≤ ENNReal.ofReal (wT * ((μ : ℝ) / ((T : ℝ) + 1)) ^ j) := by
     intro j
     rw [poisW_eq_pR]
     refine ENNReal.ofReal_le_ofReal ?_
     induction j with
-    | zero => simpa using hw44
+    | zero => simpa using hwT
     | succ j ih =>
-        rw [show 44 + (j + 1) = (44 + j) + 1 by omega, pR_succ]
-        have hden : (45 : ℝ) ≤ ((44 + j : ℕ) : ℝ) + 1 := by push_cast; linarith
-        have h1 : pR (μ : ℝ) (44 + j) * (μ : ℝ) / (((44 + j : ℕ) : ℝ) + 1) ≤ pR (μ : ℝ) (44 + j) * ((μ : ℝ) / 45) := by
+        rw [show T + (j + 1) = (T + j) + 1 by omega, pR_succ]
+        have hden : (T : ℝ) + 1 ≤ ((T + j : ℕ) : ℝ) + 1 := by push_cast; linarith [(Nat.cast_nonneg j : (0 : ℝ) ≤ j)]
+        have h1 : pR (μ : ℝ) (T + j) * (μ : ℝ) / (((T + j : ℕ) : ℝ) + 1) ≤
+            pR (μ : ℝ) (T + j) * ((μ : ℝ) / ((T : ℝ) + 1)) := by
           rw [mul_div_assoc]
-          exact mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_left hμ0 (by positivity) hden) (pR_nonneg hμ0 _)
-        calc pR (μ : ℝ) (44 + j) * (μ : ℝ) / (((44 + j : ℕ) : ℝ) + 1)
-            ≤ pR (μ : ℝ) (44 + j) * ((μ : ℝ) / 45) := h1
-          _ ≤ (w44 * ((μ : ℝ) / 45) ^ j) * ((μ : ℝ) / 45) := mul_le_mul_of_nonneg_right ih (by positivity)
-          _ = w44 * ((μ : ℝ) / 45) ^ (j + 1) := by rw [pow_succ]; ring
-  calc ∑' j : ℕ, poisW μ (44 + j)
-      ≤ ∑' j : ℕ, ENNReal.ofReal (w44 * ((μ : ℝ) / 45) ^ j) := tsum_le_tsum hterm
-    _ = ENNReal.ofReal (∑' j : ℕ, w44 * ((μ : ℝ) / 45) ^ j) := by
-        have hsum : Summable (fun j : ℕ => w44 * ((μ : ℝ) / 45) ^ j) :=
-          (summable_geometric_of_lt_one (by positivity) (by linarith)).mul_left w44
-        rw [ENNReal.ofReal_tsum_of_nonneg (fun j => mul_nonneg ((pR_nonneg hμ0 44).trans hw44) (by positivity)) hsum]
-    _ = ENNReal.ofReal (w44 / (1 - (μ : ℝ) / 45)) := by
-        rw [_root_.tsum_mul_left, tsum_geometric_of_lt_one (by positivity) (by linarith), ← div_eq_mul_inv]
+          exact mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_left hμ0 hT1 hden) (pR_nonneg hμ0 _)
+        calc pR (μ : ℝ) (T + j) * (μ : ℝ) / (((T + j : ℕ) : ℝ) + 1)
+            ≤ pR (μ : ℝ) (T + j) * ((μ : ℝ) / ((T : ℝ) + 1)) := h1
+          _ ≤ (wT * ((μ : ℝ) / ((T : ℝ) + 1)) ^ j) * ((μ : ℝ) / ((T : ℝ) + 1)) :=
+              mul_le_mul_of_nonneg_right ih hr0
+          _ = wT * ((μ : ℝ) / ((T : ℝ) + 1)) ^ (j + 1) := by rw [pow_succ]; ring
+  calc ∑' j : ℕ, poisW μ (T + j)
+      ≤ ∑' j : ℕ, ENNReal.ofReal (wT * ((μ : ℝ) / ((T : ℝ) + 1)) ^ j) := tsum_le_tsum hterm
+    _ = ENNReal.ofReal (∑' j : ℕ, wT * ((μ : ℝ) / ((T : ℝ) + 1)) ^ j) := by
+        have hsum : Summable (fun j : ℕ => wT * ((μ : ℝ) / ((T : ℝ) + 1)) ^ j) :=
+          (summable_geometric_of_lt_one hr0 hr1).mul_left wT
+        rw [ENNReal.ofReal_tsum_of_nonneg
+          (fun j => mul_nonneg ((pR_nonneg hμ0 T).trans hwT) (pow_nonneg hr0 j)) hsum]
+    _ = ENNReal.ofReal (wT / (1 - (μ : ℝ) / ((T : ℝ) + 1))) := by
+        rw [_root_.tsum_mul_left, tsum_geometric_of_lt_one hr0 hr1, ← div_eq_mul_inv]
 
 theorem tsum_nat_split (f : ℕ → ℝ≥0∞) (N : ℕ) :
     ∑' n : ℕ, f n = (∑ n ∈ Finset.range N, f n) + ∑' j : ℕ, f (N + j) := by
@@ -1171,13 +1176,19 @@ theorem checkPoisEnv_sound [Params] (hHD : totalHeight ≤ digestBits) (env : Po
   let μ : ℝ≥0 := envMu env
   have hμ_eq : (μ : ℝ) = (env.mu : ℝ) := max_eq_right hμ0R.le
   have hpois_tail := stirling_tail_sound env.kMax env.jTail env.mu env.tail hμ0 hS2 hdel heLo ht0 hstirl μ hμ_eq
-  have hpW_nn' : ∀ n < 45, (0 : ℚ) ≤ env.pW.getD n 0 := fun n hn => by
+  -- the Poisson weights are `pW[0..T]`, `44 ≤ T ≤ 255`
+  obtain ⟨hL45, hL256⟩ := hpWlen
+  obtain ⟨T, hT⟩ : ∃ T, env.pW.length = T + 1 := ⟨env.pW.length - 1, by omega⟩
+  have hT44 : 44 ≤ T := by omega
+  have hT255 : T ≤ 255 := by omega
+  simp only [hT, Nat.add_sub_cancel] at hpWstep hmeanP_c hmeanC_c
+  have hpW_nnT : ∀ n < T + 1, (0 : ℚ) ≤ env.pW.getD n 0 := fun n hn => by
     rw [List.all_eq_true] at hpWnn
     have hn' : n < env.pW.length := by omega
     rw [List.getD_eq_getElem _ _ hn']; exact of_decide_eq_true (hpWnn _ (List.getElem_mem hn'))
-  have hpW_step' : ∀ n < 44, env.pW.getD n 0 * env.mu ≤ ((n + 1 : ℕ) : ℚ) * env.pW.getD (n + 1) 0 :=
+  have hpW_step' : ∀ n < T, env.pW.getD n 0 * env.mu ≤ ((n + 1 : ℕ) : ℚ) * env.pW.getD (n + 1) 0 :=
     fun n hn => of_decide_eq_true (list_all_range_iff.1 hpWstep n hn)
-  have hpW_geR : ∀ n < 45, pR (μ : ℝ) n ≤ (env.pW.getD n 0 : ℝ) := by
+  have hpW_geRT : ∀ n < T + 1, pR (μ : ℝ) n ≤ (env.pW.getD n 0 : ℝ) := by
     rw [hμ_eq]; intro n hn
     induction n with
     | zero =>
@@ -1197,8 +1208,10 @@ theorem checkPoisEnv_sound [Params] (hHD : totalHeight ≤ digestBits) (env : Po
         have hst' : (env.pW.getD n 0 : ℝ) * (env.mu : ℝ) ≤ (env.pW.getD (n + 1) 0 : ℝ) * ((n : ℝ) + 1) := by
           push_cast at hst; linarith
         exact (mul_le_mul_of_nonneg_right hih hμ0R.le).trans hst'
-  have hpW_ge : ∀ n < 45, poisW μ n ≤ ENNReal.ofReal (env.pW.getD n 0 : ℝ) :=
-    fun n hn => by rw [poisW_eq_pR]; exact ENNReal.ofReal_le_ofReal (hpW_geR n hn)
+  have hpW_geT : ∀ n < T + 1, poisW μ n ≤ ENNReal.ofReal (env.pW.getD n 0 : ℝ) :=
+    fun n hn => by rw [poisW_eq_pR]; exact ENNReal.ofReal_le_ofReal (hpW_geRT n hn)
+  have hpW_nn' : ∀ n < 45, (0 : ℚ) ≤ env.pW.getD n 0 := fun n hn => hpW_nnT n (by omega)
+  have hpW_ge : ∀ n < 45, poisW μ n ≤ ENNReal.ofReal (env.pW.getD n 0 : ℝ) := fun n hn => hpW_geT n (by omega)
   have hpWLo_nn' : ∀ n < 10, (0 : ℚ) ≤ env.pWLo.getD n 0 := fun n hn => by
     rw [List.all_eq_true] at hpWLonn
     have hn' : n < env.pWLo.length := by omega
@@ -1331,61 +1344,68 @@ theorem checkPoisEnv_sound [Params] (hHD : totalHeight ≤ digestBits) (env : Po
         ≤ 1 - ENNReal.ofReal (env.cellPLo.sum : ℝ) := tsub_le_tsub_left hsum_ge 1
       _ = ENNReal.ofReal (1 - (env.cellPLo.sum : ℝ)) := by rw [ENNReal.ofReal_sub 1 hsum_nn, ENNReal.ofReal_one]
       _ ≤ ENNReal.ofReal (env.restProb : ℝ) := ENNReal.ofReal_le_ofReal (by exact_mod_cast hrestPb)
-  have htail44 : ∑' j : ℕ, poisW μ (44 + j) ≤ ENNReal.ofReal ((env.pW.getD 44 0 : ℝ) / (1 - (env.mu : ℝ) / 45)) := by
-    have h1 := pR_tail_le μ (by rw [hμ_eq]; exact_mod_cast hμ45) (env.pW.getD 44 0 : ℝ) (hpW_geR 44 (by norm_num))
-    rwa [hμ_eq] at h1
-  have h1m45 : (0 : ℝ) < 1 - (env.mu : ℝ) / 45 := by
+  have h1mT : (0 : ℝ) < 1 - (env.mu : ℝ) / ((T : ℝ) + 1) := by
     have h45 : (env.mu : ℝ) < 45 := by simpa using (Rat.cast_lt (K := ℝ)).2 hμ45
+    have hT' : (44 : ℝ) ≤ (T : ℝ) := by exact_mod_cast hT44
+    rw [sub_pos, div_lt_one (by positivity)]
     linarith
+  have htailT : ∑' j : ℕ, poisW μ (T + j) ≤
+      ENNReal.ofReal ((env.pW.getD T 0 : ℝ) / (1 - (env.mu : ℝ) / ((T : ℝ) + 1))) := by
+    have hμT : (μ : ℝ) < (T : ℝ) + 1 := by
+      have h45 : (env.mu : ℝ) < 45 := by simpa using (Rat.cast_lt (K := ℝ)).2 hμ45
+      have hT' : (44 : ℝ) ≤ (T : ℝ) := by exact_mod_cast hT44
+      rw [hμ_eq]; linarith
+    have h1 := pR_tail_le μ T hμT (env.pW.getD T 0 : ℝ) (hpW_geRT T (by omega))
+    rwa [hμ_eq] at h1
   have hmeanPTot : poisIID μ (avgK fun d => ((2 ^ digestBits : ℕ) : ℝ≥0∞) * price d) 0 ≤
       ENNReal.ofReal (env.meanPTot : ℝ) := by
     have hrew : (fun d => ((2 ^ digestBits : ℕ) : ℝ≥0∞) * price d) = fun d => ∑ l : Idx, varMark 0 (marksAt l d) := by
       funext d; exact (sum_varMark_eq hHD 0 d).symm
-    rw [hrew, poisIID_sum_marks μ (varMark 0), tsum_nat_split _ 44]
-    have hhead : ∑ n ∈ Finset.range 44, poisW μ n * avgN (varMark 0) n 0 ≤
-        ENNReal.ofReal (((List.range 44).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
+    rw [hrew, poisIID_sum_marks μ (varMark 0), tsum_nat_split _ T]
+    have hhead : ∑ n ∈ Finset.range T, poisW μ n * avgN (varMark 0) n 0 ≤
+        ENNReal.ofReal (((List.range T).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
       rw [list_sum_range_eq_finset, Rat.cast_sum, ENNReal.ofReal_sum_of_nonneg]
       · refine Finset.sum_le_sum fun n hn => ?_
-        have hn44 : n < 44 := Finset.mem_range.1 hn
+        have hn44 : n < T := Finset.mem_range.1 hn
         calc poisW μ n * avgN (varMark 0) n 0
             ≤ ENNReal.ofReal (env.pW.getD n 0 : ℝ) * ENNReal.ofReal (yM1Hi digestBits totalHeight forsTrees forsHeight n : ℝ) :=
-              mul_le_mul' (hpW_ge n (by omega)) (by simpa [varM1Hi] using avgN_varMark_le 0 n (by omega))
+              mul_le_mul' (hpW_geT n (by omega)) (by simpa [varM1Hi] using avgN_varMark_le 0 n (by omega))
           _ = ENNReal.ofReal ((env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n : ℚ) : ℝ) := by
-              rw [← ENNReal.ofReal_mul (by exact_mod_cast hpW_nn' n (by omega)), Rat.cast_mul]
+              rw [← ENNReal.ofReal_mul (by exact_mod_cast hpW_nnT n (by omega)), Rat.cast_mul]
       · intro n hn
-        have hn44 : n < 44 := Finset.mem_range.1 hn
-        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nn' n (by omega))
+        have hn44 : n < T := Finset.mem_range.1 hn
+        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nnT n (by omega))
           (by exact_mod_cast varM1Hi_nonneg digestBits totalHeight forsTrees forsHeight 0 n)
-    have htail : ∑' j : ℕ, poisW μ (44 + j) * avgN (varMark 0) (44 + j) 0 ≤
-        ENNReal.ofReal (((env.pW.getD 44 0 / (1 - env.mu / 45)) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
+    have htail : ∑' j : ℕ, poisW μ (T + j) * avgN (varMark 0) (T + j) 0 ≤
+        ENNReal.ofReal (((env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
       have hbd : ∀ n, avgN (varMark 0) n 0 ≤ ((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) := fun n =>
         (avgN_mono (fun Ms => by unfold varMark; simp only [↓reduceIte]; exact mul_le_of_le_one_right' (yM_le_one Ms)) n 0).trans
           (le_of_eq (avgN_const _ n 0))
-      calc ∑' j : ℕ, poisW μ (44 + j) * avgN (varMark 0) (44 + j) 0
-          ≤ ∑' j : ℕ, poisW μ (44 + j) * ((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) :=
+      calc ∑' j : ℕ, poisW μ (T + j) * avgN (varMark 0) (T + j) 0
+          ≤ ∑' j : ℕ, poisW μ (T + j) * ((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) :=
             tsum_le_tsum fun j => mul_le_mul_right (hbd _) _
-        _ = (∑' j : ℕ, poisW μ (44 + j)) * ((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) := ENNReal.tsum_mul_right
-        _ ≤ ENNReal.ofReal ((env.pW.getD 44 0 : ℝ) / (1 - (env.mu : ℝ) / 45)) *
+        _ = (∑' j : ℕ, poisW μ (T + j)) * ((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) := ENNReal.tsum_mul_right
+        _ ≤ ENNReal.ofReal ((env.pW.getD T 0 : ℝ) / (1 - (env.mu : ℝ) / ((T : ℝ) + 1))) *
               ENNReal.ofReal ((2 : ℝ) ^ (digestBits - totalHeight)) :=
-            mul_le_mul' htail44 (le_of_eq (by rw [← ENNReal.ofReal_natCast]; congr 1; push_cast; rfl))
+            mul_le_mul' htailT (le_of_eq (by rw [← ENNReal.ofReal_natCast]; congr 1; push_cast; rfl))
         _ = _ := by
-            rw [← ENNReal.ofReal_mul (div_nonneg (by exact_mod_cast hpW_nn' 44 (by norm_num)) h1m45.le)]
+            rw [← ENNReal.ofReal_mul (div_nonneg (by exact_mod_cast hpW_nnT T (by omega)) h1mT.le)]
             congr 1; push_cast; rfl
-    have hhead_nn : (0 : ℝ) ≤ (((List.range 44).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
+    have hhead_nn : (0 : ℝ) ≤ (((List.range T).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
       rw [list_sum_range_eq_finset, Rat.cast_sum]
       exact Finset.sum_nonneg fun n hn => by
-        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nn' n (by have := Finset.mem_range.1 hn; omega))
+        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nnT n (by have := Finset.mem_range.1 hn; omega))
           (by exact_mod_cast varM1Hi_nonneg digestBits totalHeight forsTrees forsHeight 0 n)
-    have htail_nn : (0 : ℝ) ≤ (((env.pW.getD 44 0 / (1 - env.mu / 45)) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
-      push_cast; exact mul_nonneg (div_nonneg (by exact_mod_cast hpW_nn' 44 (by norm_num)) h1m45.le) (by positivity)
+    have htail_nn : (0 : ℝ) ≤ (((env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
+      push_cast; exact mul_nonneg (div_nonneg (by exact_mod_cast hpW_nnT T (by omega)) h1mT.le) (by positivity)
     calc ((2 ^ subtreeHeight : ℕ) : ℝ≥0∞) * _
         ≤ ENNReal.ofReal ((2 : ℝ) ^ subtreeHeight) *
-            (ENNReal.ofReal (((List.range 44).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) +
-              ENNReal.ofReal (((env.pW.getD 44 0 / (1 - env.mu / 45)) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ)) :=
+            (ENNReal.ofReal (((List.range T).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) +
+              ENNReal.ofReal (((env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ)) :=
           mul_le_mul' (le_of_eq (by rw [← ENNReal.ofReal_natCast]; congr 1; push_cast; rfl)) (add_le_add hhead htail)
       _ = ENNReal.ofReal (((2 ^ subtreeHeight : ℚ) *
-            (((List.range 44).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum +
-              (env.pW.getD 44 0 / (1 - env.mu / 45)) * (2 : ℚ) ^ (digestBits - totalHeight)) : ℚ) : ℝ) := by
+            (((List.range T).map fun n => env.pW.getD n 0 * yM1Hi digestBits totalHeight forsTrees forsHeight n).sum +
+              (env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (2 : ℚ) ^ (digestBits - totalHeight)) : ℚ) : ℝ) := by
           rw [← ENNReal.ofReal_add hhead_nn htail_nn, ← ENNReal.ofReal_mul (by positivity)]
           congr 1; push_cast; rfl
       _ ≤ ENNReal.ofReal (env.meanPTot : ℝ) := ENNReal.ofReal_le_ofReal (by exact_mod_cast hmeanP_c)
@@ -1393,53 +1413,53 @@ theorem checkPoisEnv_sound [Params] (hHD : totalHeight ≤ digestBits) (env : Po
       ENNReal.ofReal (env.meanCTot : ℝ) := by
     have hrew : (fun d => ((2 ^ digestBits : ℕ) : ℝ≥0∞) * priceNear d) = fun d => ∑ l : Idx, varMark 1 (marksAt l d) := by
       funext d; exact (sum_varMark_eq hHD 1 d).symm
-    rw [hrew, poisIID_sum_marks μ (varMark 1), tsum_nat_split _ 44]
-    have hhead : ∑ n ∈ Finset.range 44, poisW μ n * avgN (varMark 1) n 0 ≤
-        ENNReal.ofReal (((List.range 44).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
+    rw [hrew, poisIID_sum_marks μ (varMark 1), tsum_nat_split _ T]
+    have hhead : ∑ n ∈ Finset.range T, poisW μ n * avgN (varMark 1) n 0 ≤
+        ENNReal.ofReal (((List.range T).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
       rw [list_sum_range_eq_finset, Rat.cast_sum, ENNReal.ofReal_sum_of_nonneg]
       · refine Finset.sum_le_sum fun n hn => ?_
-        have hn44 : n < 44 := Finset.mem_range.1 hn
+        have hn44 : n < T := Finset.mem_range.1 hn
         calc poisW μ n * avgN (varMark 1) n 0
             ≤ ENNReal.ofReal (env.pW.getD n 0 : ℝ) * ENNReal.ofReal (yN1Hi digestBits totalHeight forsTrees forsHeight n : ℝ) :=
-              mul_le_mul' (hpW_ge n (by omega)) (by simpa [varM1Hi] using avgN_varMark_le 1 n (by omega))
+              mul_le_mul' (hpW_geT n (by omega)) (by simpa [varM1Hi] using avgN_varMark_le 1 n (by omega))
           _ = ENNReal.ofReal ((env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n : ℚ) : ℝ) := by
-              rw [← ENNReal.ofReal_mul (by exact_mod_cast hpW_nn' n (by omega)), Rat.cast_mul]
+              rw [← ENNReal.ofReal_mul (by exact_mod_cast hpW_nnT n (by omega)), Rat.cast_mul]
       · intro n hn
-        have hn44 : n < 44 := Finset.mem_range.1 hn
-        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nn' n (by omega))
+        have hn44 : n < T := Finset.mem_range.1 hn
+        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nnT n (by omega))
           (by exact_mod_cast varM1Hi_nonneg digestBits totalHeight forsTrees forsHeight 1 n)
-    have htail : ∑' j : ℕ, poisW μ (44 + j) * avgN (varMark 1) (44 + j) 0 ≤
-        ENNReal.ofReal (((env.pW.getD 44 0 / (1 - env.mu / 45)) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
+    have htail : ∑' j : ℕ, poisW μ (T + j) * avgN (varMark 1) (T + j) 0 ≤
+        ENNReal.ofReal (((env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
       have hbd : ∀ n, avgN (varMark 1) n 0 ≤ ((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) * (forsTrees : ℝ≥0∞) := fun n =>
         (avgN_mono (fun Ms => by unfold varMark; simp only [one_ne_zero, ↓reduceIte]; exact mul_le_mul_right (yNU_le Ms) _) n 0).trans
           (le_of_eq (avgN_const _ n 0))
-      calc ∑' j : ℕ, poisW μ (44 + j) * avgN (varMark 1) (44 + j) 0
-          ≤ ∑' j : ℕ, poisW μ (44 + j) * (((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) * (forsTrees : ℝ≥0∞)) :=
+      calc ∑' j : ℕ, poisW μ (T + j) * avgN (varMark 1) (T + j) 0
+          ≤ ∑' j : ℕ, poisW μ (T + j) * (((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) * (forsTrees : ℝ≥0∞)) :=
             tsum_le_tsum fun j => mul_le_mul_right (hbd _) _
-        _ = (∑' j : ℕ, poisW μ (44 + j)) * (((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) * (forsTrees : ℝ≥0∞)) := ENNReal.tsum_mul_right
-        _ ≤ ENNReal.ofReal ((env.pW.getD 44 0 : ℝ) / (1 - (env.mu : ℝ) / 45)) *
+        _ = (∑' j : ℕ, poisW μ (T + j)) * (((2 ^ (digestBits - totalHeight) : ℕ) : ℝ≥0∞) * (forsTrees : ℝ≥0∞)) := ENNReal.tsum_mul_right
+        _ ≤ ENNReal.ofReal ((env.pW.getD T 0 : ℝ) / (1 - (env.mu : ℝ) / ((T : ℝ) + 1))) *
               ENNReal.ofReal ((forsTrees : ℝ) * (2 : ℝ) ^ (digestBits - totalHeight)) :=
-            mul_le_mul' htail44 (le_of_eq (by
+            mul_le_mul' htailT (le_of_eq (by
               rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
               congr 1; push_cast; ring))
         _ = _ := by
-            rw [← ENNReal.ofReal_mul (div_nonneg (by exact_mod_cast hpW_nn' 44 (by norm_num)) h1m45.le)]
+            rw [← ENNReal.ofReal_mul (div_nonneg (by exact_mod_cast hpW_nnT T (by omega)) h1mT.le)]
             congr 1; push_cast; ring
-    have hhead_nn : (0 : ℝ) ≤ (((List.range 44).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
+    have hhead_nn : (0 : ℝ) ≤ (((List.range T).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) := by
       rw [list_sum_range_eq_finset, Rat.cast_sum]
       exact Finset.sum_nonneg fun n hn => by
-        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nn' n (by have := Finset.mem_range.1 hn; omega))
+        push_cast; exact mul_nonneg (by exact_mod_cast hpW_nnT n (by have := Finset.mem_range.1 hn; omega))
           (by exact_mod_cast varM1Hi_nonneg digestBits totalHeight forsTrees forsHeight 1 n)
-    have htail_nn : (0 : ℝ) ≤ (((env.pW.getD 44 0 / (1 - env.mu / 45)) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
-      push_cast; exact mul_nonneg (mul_nonneg (div_nonneg (by exact_mod_cast hpW_nn' 44 (by norm_num)) h1m45.le) (Nat.cast_nonneg _)) (by positivity)
+    have htail_nn : (0 : ℝ) ≤ (((env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ) := by
+      push_cast; exact mul_nonneg (mul_nonneg (div_nonneg (by exact_mod_cast hpW_nnT T (by omega)) h1mT.le) (Nat.cast_nonneg _)) (by positivity)
     calc ((2 ^ subtreeHeight : ℕ) : ℝ≥0∞) * _
         ≤ ENNReal.ofReal ((2 : ℝ) ^ subtreeHeight) *
-            (ENNReal.ofReal (((List.range 44).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) +
-              ENNReal.ofReal (((env.pW.getD 44 0 / (1 - env.mu / 45)) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ)) :=
+            (ENNReal.ofReal (((List.range T).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum : ℚ) +
+              ENNReal.ofReal (((env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight) : ℚ) : ℝ)) :=
           mul_le_mul' (le_of_eq (by rw [← ENNReal.ofReal_natCast]; congr 1; push_cast; rfl)) (add_le_add hhead htail)
       _ = ENNReal.ofReal (((2 ^ subtreeHeight : ℚ) *
-            (((List.range 44).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum +
-              (env.pW.getD 44 0 / (1 - env.mu / 45)) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight)) : ℚ) : ℝ) := by
+            (((List.range T).map fun n => env.pW.getD n 0 * yN1Hi digestBits totalHeight forsTrees forsHeight n).sum +
+              (env.pW.getD T 0 / (1 - env.mu / ((T + 1 : ℕ) : ℚ))) * (forsTrees : ℚ) * (2 : ℚ) ^ (digestBits - totalHeight)) : ℚ) : ℝ) := by
           rw [← ENNReal.ofReal_add hhead_nn htail_nn, ← ENNReal.ofReal_mul (by positivity)]
           congr 1; push_cast; ring
       _ ≤ ENNReal.ofReal (env.meanCTot : ℝ) := ENNReal.ofReal_le_ofReal (by exact_mod_cast hmeanC_c)
@@ -1492,7 +1512,7 @@ theorem checkPoisEnv_sound [Params] (hHD : totalHeight ≤ digestBits) (env : Po
   exact {
     hμ_pos := hμ0, hμ_eq := hμ_eq,
     htail_pos := ht0, htail_lt1 := ht1, hpois_tail := hpois_tail,
-    hpW_len := hpWlen, hpW_nn := hpW_nn', hpW_ge := hpW_ge,
+    hpW_len := hL45, hpW_nn := hpW_nn', hpW_ge := hpW_ge,
     hpWLo_len := hpWLolen, hpWLo_nn := hpWLo_nn', hpWLo_le := hpWLo_le,
     hpSmLo_pos := hpSmLo0, hpSmHi_le1 := hpSmHi1, hpSmHi_pos := hpSmHi_pos,
     hpSmHi := hpSmHi, hpSmLo := hpSmLo,

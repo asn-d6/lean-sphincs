@@ -37,20 +37,20 @@ theorem standardUsers144 : StronglyUnforgeableOnPaths (scheme .standard) 842_300
       (@Security.verifierHashCalls_h28 (Profile.paramsAt .standard 842_300) rfl rfl rfl rfl) (by decide))
     (by norm_num) (by norm_num) (by decide +kernel)
 
-/-- The standard profile keeps 128 bits up to 2,880,000 signing requests. -/
-theorem standardUsers128 : StronglyUnforgeableOnPaths (scheme .standard) 2_880_000 918 128 :=
+/-- The standard profile keeps 128 bits up to 3,343,000 signing requests. -/
+theorem standardUsers128 : StronglyUnforgeableOnPaths (scheme .standard) 3_343_000 918 128 :=
   stronglyUnforgeable_of_ownBits .standard
     (LifetimesH28.kept20_bits128 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide)
-      (@Security.verifierHashCalls_h28 (Profile.paramsAt .standard 2_880_000) rfl rfl rfl rfl) (by decide))
+      (@Security.verifierHashCalls_h28 (Profile.paramsAt .standard 3_343_000) rfl rfl rfl rfl) (by decide))
     (by norm_num) (by norm_num) (by decide +kernel)
 
-/-- The standard profile keeps 100 bits up to 4,684,000 signing requests. -/
-theorem standardUsers100 : StronglyUnforgeableOnPaths (scheme .standard) 4_684_000 918 100 :=
+/-- The standard profile keeps 100 bits up to 18,860,000 signing requests. -/
+theorem standardUsers100 : StronglyUnforgeableOnPaths (scheme .standard) 18_860_000 918 100 :=
   stronglyUnforgeable_of_ownBits .standard
     (LifetimesH28.kept20_bits100 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide)
-      (@Security.verifierHashCalls_h28 (Profile.paramsAt .standard 4_684_000) rfl rfl rfl rfl) (by decide))
+      (@Security.verifierHashCalls_h28 (Profile.paramsAt .standard 18_860_000) rfl rfl rfl rfl) (by decide))
     (by norm_num) (by norm_num) (by decide +kernel)
 
 /-- The automated profile keeps 144 bits up to 88,970,000 signing requests. -/
@@ -69,12 +69,12 @@ theorem automatedUsers128 : StronglyUnforgeableOnPaths (scheme .automated) 454_3
       (@Security.verifierHashCalls_h28 (Profile.paramsAt .automated 454_300_000) rfl rfl rfl rfl) (by decide))
     (by norm_num) (by norm_num) (by decide +kernel)
 
-/-- The automated profile keeps 100 bits up to 1,044,000,000 signing requests. -/
-theorem automatedUsers100 : StronglyUnforgeableOnPaths (scheme .automated) 1_044_000_000 918 100 :=
+/-- The automated profile keeps 100 bits up to 3,114,000,000 signing requests. -/
+theorem automatedUsers100 : StronglyUnforgeableOnPaths (scheme .automated) 3_114_000_000 918 100 :=
   stronglyUnforgeable_of_ownBits .automated
     (LifetimesH28.kept28_bits100 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide)
-      (@Security.verifierHashCalls_h28 (Profile.paramsAt .automated 1_044_000_000) rfl rfl rfl rfl) (by decide))
+      (@Security.verifierHashCalls_h28 (Profile.paramsAt .automated 3_114_000_000) rfl rfl rfl rfl) (by decide))
     (by norm_num) (by norm_num) (by decide +kernel)
 
 end leanSphincs.Spec

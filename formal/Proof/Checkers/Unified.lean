@@ -130,9 +130,11 @@ def checkPoisEnv (D H b k a N : ℕ) (env : PoisEnvCert) : Bool :=
   let delta := lam - (m : ℚ)
   let eLo := delta * delta / (2 * (m : ℚ)) - delta * delta * delta / (3 * (m : ℚ) * (m : ℚ))
   let cellSumP := env.cellPLo.sum
-  let sumP := ((List.range 44).map fun n => env.pW.getD n 0 * yM1Hi D H k a n).sum
-  let sumC := ((List.range 44).map fun n => env.pW.getD n 0 * yN1Hi D H k a n).sum
-  let tail44 := env.pW.getD 44 0 / (1 - env.mu / 45)
+  -- the Poisson weights are `pW[0..T]`: the hits above `T` are bounded from `pW[T]` (`tail44`)
+  let T := env.pW.length - 1
+  let sumP := ((List.range T).map fun n => env.pW.getD n 0 * yM1Hi D H k a n).sum
+  let sumC := ((List.range T).map fun n => env.pW.getD n 0 * yN1Hi D H k a n).sum
+  let tail44 := env.pW.getD T 0 / (1 - env.mu / (env.pW.length : ℚ))
   let cellsMeanPLo := (env.cells.zip env.cellPLo).map (fun p => p.2 * cellMeanLo D H b k a 0 env p.1) |>.sum
   let cellsMeanCLo := (env.cells.zip env.cellPLo).map (fun p => p.2 * cellMeanLo D H b k a 1 env p.1) |>.sum
   decide (0 < env.mu) &&
@@ -147,11 +149,11 @@ def checkPoisEnv (D H b k a N : ℕ) (env : PoisEnvCert) : Bool :=
   -- Stirling lower tail check: `lam^2 ≤ tail^2 * delta^2 * (628/100 * m) * expLow(eLo)^2`
   decide (lam * lam ≤ env.tail * env.tail * delta * delta * ((628 / 100 : ℚ) * (m : ℚ)) *
     (expLow eLo env.jTail 64) ^ 2) &&
-  -- Poisson upper weights `pW[0..44]`
-  decide (env.pW.length = 45) &&
+  -- Poisson upper weights `pW[0..T]`, `44 ≤ T ≤ 255`
+  decide (45 ≤ env.pW.length ∧ env.pW.length ≤ 256) &&
   decide (env.pW.all fun x => decide (0 ≤ x)) &&
   decide (1 ≤ env.pW.getD 0 0 * expLow env.mu env.jExp 64) &&
-  ((List.range 44).all fun n =>
+  ((List.range T).all fun n =>
     decide (env.pW.getD n 0 * env.mu ≤ ((n + 1 : ℕ) : ℚ) * env.pW.getD (n + 1) 0)) &&
   -- Poisson lower weights `pWLo[0..9]`
   decide (env.pWLo.length = 10) &&

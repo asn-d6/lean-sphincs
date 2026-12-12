@@ -92,16 +92,19 @@ PROFILES = (
 # The limits below D - 1 bits, by key and level: (b, bits, N, d_exc, d_del, min_pcell). A certificate covers
 # `1 .. 2^bits - 2`: above it the bound `(q + 900) / 2^bits` is at least 1. Its intervals have no Bellman step and
 # are checked at `2^(D - 1 - bits)` times the target (`checkIntervalAt`). Each N is the largest with four
-# significant digits that passes. At 100 bits, and for b = 20 at 128 bits, what stops N is the Poisson weight
-# of 44 hits, above which `checkPoisEnv` bounds a cover by 1.
+# significant digits that passes.
 LOWER_LEVELS = (
     (28, 144, 88970000, 3.2, 3.8, 1e-7),
     (28, 128, 454300000, 3.2, 3.8, 1e-7),
-    (28, 100, 1044000000, 3.2, 3.8, 1e-7),
+    (28, 100, 3114000000, 3.2, 3.8, 1e-7),
     (20, 144, 842300, 2.5, 3.1, 1e-7),
-    (20, 128, 2880000, 2.5, 3.1, 1e-7),
-    (20, 100, 4684000, 2.5, 3.1, 1e-7),
+    (20, 128, 3343000, 2.5, 3.1, 1e-7),
+    (20, 100, 18860000, 2.5, 3.1, 1e-7),
 )
+# The Poisson upper weights of an envelope: `pW[0..44]` at D - 1 bits, where an instance is hit less than once on
+# average. A lower level has up to 18 hits per instance on average: with 45 weights the bound 1 on a cover above
+# 44 hits would stop N at a third of these limits, so its envelopes have `pW[0..95]`.
+WEIGHTS, LOWER_WEIGHTS = 45, 96
 
 # ---- Scheme constants (leanSPHINCS H=28) ----
 D = 160
@@ -196,28 +199,28 @@ def p1_lo_q(a: int, n: int) -> Fraction:
     num = ((1 << 64) * (A_ ** n - (A_ - 1) ** n)) // (A_ ** n)
     return Fraction(num, 1 << 64)
 
-# Precompute exact rational moment tables for n = 0..45
-P1_TAB = [Fraction(p1_n(A, n), 1 << 128) for n in range(46)]
-P2_TAB = [Fraction(p2_n(A, n), 1 << 128) for n in range(46)]
-P1_LO = [p1_lo_q(A, n) for n in range(46)]
+# Precompute exact rational moment tables for n = 0..255
+P1_TAB = [Fraction(p1_n(A, n), 1 << 128) for n in range(256)]
+P2_TAB = [Fraction(p2_n(A, n), 1 << 128) for n in range(256)]
+P1_LO = [p1_lo_q(A, n) for n in range(256)]
 
-YM1_HI = [rup((P1_TAB[n] ** K) * SCALE_Q, 64) for n in range(46)]
-YM1_LO = [rdown((P1_LO[n] ** K) * SCALE_Q, 64) for n in range(46)]
-YM2_HI = [rup((P2_TAB[n] ** K) * (SCALE_Q ** 2), 64) for n in range(46)]
-YM_MAX = [rup((Fraction(n, TWO_A) ** K) * SCALE_Q, 64) for n in range(46)]
+YM1_HI = [rup((P1_TAB[n] ** K) * SCALE_Q, 64) for n in range(256)]
+YM1_LO = [rdown((P1_LO[n] ** K) * SCALE_Q, 64) for n in range(256)]
+YM2_HI = [rup((P2_TAB[n] ** K) * (SCALE_Q ** 2), 64) for n in range(256)]
+YM_MAX = [rup((Fraction(n, TWO_A) ** K) * SCALE_Q, 64) for n in range(256)]
 
-YN1_HI = [rup(Fraction(K) * (P1_TAB[n] ** (K - 1)) * SCALE_Q, 64) for n in range(46)]
-YN1_LO = [rdown(Fraction(K) * (P1_LO[n] ** (K - 1)) * SCALE_Q, 64) for n in range(46)]
+YN1_HI = [rup(Fraction(K) * (P1_TAB[n] ** (K - 1)) * SCALE_Q, 64) for n in range(256)]
+YN1_LO = [rdown(Fraction(K) * (P1_LO[n] ** (K - 1)) * SCALE_Q, 64) for n in range(256)]
 YN2_HI = [rup((Fraction(K) * (P2_TAB[n] ** (K - 1)) +
                Fraction(K * (K - 1)) * (P1_TAB[n] ** 2) * (P2_TAB[n] ** (K - 2))) * (SCALE_Q ** 2), 64)
-          for n in range(46)]
-YN_MAX = [rup(Fraction(K) * (Fraction(n, TWO_A) ** (K - 1)) * SCALE_Q, 64) for n in range(46)]
+          for n in range(256)]
+YN_MAX = [rup(Fraction(K) * (Fraction(n, TWO_A) ** (K - 1)) * SCALE_Q, 64) for n in range(256)]
 
-YZ1_HI = [YM1_HI[n] + YN1_HI[n] for n in range(46)]
-YZ1_LO = [YM1_LO[n] + YN1_LO[n] for n in range(46)]
+YZ1_HI = [YM1_HI[n] + YN1_HI[n] for n in range(256)]
+YZ1_LO = [YM1_LO[n] + YN1_LO[n] for n in range(256)]
 YZ2_HI = [rup(YM2_HI[n] + 2 * Fraction(K) * P1_TAB[n] * (P2_TAB[n] ** (K - 1)) * (SCALE_Q ** 2) + YN2_HI[n], 64)
-          for n in range(46)]
-YZ_MAX = [YM_MAX[n] + YN_MAX[n] for n in range(46)]
+          for n in range(256)]
+YZ_MAX = [YM_MAX[n] + YN_MAX[n] for n in range(256)]
 
 VAR_M1_HI = [YM1_HI, YN1_HI, YZ1_HI]
 VAR_M1_LO = [YM1_LO, YN1_LO, YZ1_LO]
@@ -312,11 +315,12 @@ def check_pois_env_q(b, N, env):
             (exp_low(eLo, env['jTail'], 64) ** 2)):
         return False, "stirling"
     pW = env['pW']; pWLo = env['pWLo']
-    if len(pW) != 45 or any(x < 0 for x in pW):
+    if not 45 <= len(pW) <= 256 or any(x < 0 for x in pW):
         return False, "pW len/neg"
     if not (1 <= pW[0] * exp_low(mu, env['jExp'], 64)):
         return False, "pW0"
-    for n in range(44):
+    T = len(pW) - 1     # the weights are pW[0..T]: the hits above T are bounded from pW[T]
+    for n in range(T):
         if not (pW[n] * mu <= (n + 1) * pW[n + 1]):
             return False, f"pW[{n}]"
     if len(pWLo) != 10 or any(x < 0 for x in pWLo):
@@ -343,9 +347,9 @@ def check_pois_env_q(b, N, env):
             return False, f"cell[{i}] pLo/pHi"
     if not (env['restProb'] >= 0 and 1 - sum(cellPLo) <= env['restProb']):
         return False, "restProb"
-    sumP = sum(pW[n] * YM1_HI[n] for n in range(44))
-    sumC = sum(pW[n] * YN1_HI[n] for n in range(44))
-    tail44 = pW[44] / (1 - mu / 45)
+    sumP = sum(pW[n] * YM1_HI[n] for n in range(T))
+    sumC = sum(pW[n] * YN1_HI[n] for n in range(T))
+    tail44 = pW[T] / (1 - mu / (T + 1))
     if not (M * (sumP + tail44 * SCALE_Q) <= env['meanPTot']):
         return False, "meanPTot"
     if not (M * (sumC + tail44 * K * SCALE_Q) <= env['meanCTot']):
@@ -615,7 +619,8 @@ def rdown_rel(x: Fraction, bits: int = 44) -> Fraction:
 
 # ---- Exact certificate builders ----
 
-def build_pois_env_exact(b: int, N: int, kMax: int, d_sig: float, min_pcell: float = 2e-6):
+def build_pois_env_exact(b: int, N: int, kMax: int, d_sig: float, min_pcell: float = 2e-6, weights: int = WEIGHTS):
+    """`weights`: the Poisson upper weights are pW[0..weights - 1]; above the last, a cover is bounded by 1."""
     M = 1 << b
     S = N + kMax
     m = S - 1
@@ -636,9 +641,10 @@ def build_pois_env_exact(b: int, N: int, kMax: int, d_sig: float, min_pcell: flo
     while lam * lam > tail * tail * delta * delta * Fraction(628, 100) * Fraction(m) * el_tail * el_tail:
         tail = rup_rel(tail * Fraction(1000001, 1000000), 48)
 
-    # Poisson upper weights pW[0..44] (relative precision so pW[44] stays ~10^-90!)
+    # Poisson upper weights pW[0..T] (relative precision so pW[44] stays ~10^-90!)
+    T = weights - 1
     pW = [rup_rel(Fraction(1, 1) / exp_low(mu, jExp, 64), 60)]
-    for n in range(44):
+    for n in range(T):
         pW.append(rup_rel(pW[-1] * mu / Fraction(n + 1), 60))
     # Poisson lower weights pWLo[0..9] (128-bit expUp + 84-bit rounding so (1-eps)^(2^28) = 0.9999997!)
     pWLo = [rdown_rel(Fraction(1, 1) / exp_up(mu, sExp, 128), 84)]
@@ -679,9 +685,9 @@ def build_pois_env_exact(b: int, N: int, kMax: int, d_sig: float, min_pcell: flo
         cellPLo.append(rdown_rel(pLo, 44))
 
     restProb = max(Fraction(0), rup_rel(1 - sum(cellPLo), 44))
-    sumP = sum(pW[n] * YM1_HI[n] for n in range(44))
-    sumC = sum(pW[n] * YN1_HI[n] for n in range(44))
-    tail44 = pW[44] / (1 - mu / 45)
+    sumP = sum(pW[n] * YM1_HI[n] for n in range(T))
+    sumC = sum(pW[n] * YN1_HI[n] for n in range(T))
+    tail44 = pW[T] / (1 - mu / (T + 1))
     meanPTot = rup_rel(M * (sumP + tail44 * SCALE_Q), 48)
     meanCTot = rup_rel(M * (sumC + tail44 * K * SCALE_Q), 48)
 
@@ -945,12 +951,13 @@ def build_delta_cands_exact(b: int, envD):
 
 
 def build_cert_for(b: int, N: int, qCut: int, d_exc: float = 2.6, d_del: float = 3.1,
-                   min_pcell: float = 2e-7, kMax: int = 176, verbose: bool = True, bits: int = D - 1):
+                   min_pcell: float = 2e-7, kMax: int = 176, verbose: bool = True, bits: int = D - 1,
+                   weights: int = WEIGHTS):
     global LEVEL_SCALE
     LEVEL_SCALE = Fraction(1 << (D - 1 - bits))
     t0 = time.time()
-    envE = build_pois_env_exact(b, N, kMax, d_exc, min_pcell)
-    envD = build_pois_env_exact(b, N, kMax, d_del, min_pcell)
+    envE = build_pois_env_exact(b, N, kMax, d_exc, min_pcell, weights)
+    envD = build_pois_env_exact(b, N, kMax, d_del, min_pcell, weights)
     if verbose:
         print(f"[b={b} N={N}] envs built ({len(envE['cells'])}/{len(envD['cells'])} cells, "
               f"tail={float(envE['tail']):.3e}/{float(envD['tail']):.3e}) in {time.time()-t0:.1f}s", flush=True)
@@ -1725,7 +1732,8 @@ def _write_file(path: str, text: str) -> str:
 def _run_unified_task(args):
     b, N, qCut, d_exc, d_del, min_pcell, out_dir, mod_prefix, tag, bits = args
     t0 = time.time()
-    cert, wm, _ = build_cert_for(b, N, qCut, d_exc=d_exc, d_del=d_del, min_pcell=min_pcell, verbose=True, bits=bits)
+    cert, wm, _ = build_cert_for(b, N, qCut, d_exc=d_exc, d_del=d_del, min_pcell=min_pcell, verbose=True, bits=bits,
+                                 weights=WEIGHTS if bits == D - 1 else LOWER_WEIGHTS)
     assert cert is not None, f"Failed to build unified cert for b={b} N={N} at {bits} bits (wm={wm})"
     submods = emit_unified_lean(cert, out_dir, mod_prefix, tag, None)
     label = f"unified b{b}" if bits == D - 1 else f"unified b{b}, {bits} bits"

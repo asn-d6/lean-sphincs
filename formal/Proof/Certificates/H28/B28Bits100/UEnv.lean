@@ -10,8 +10,8 @@ set_option maxRecDepth 1000000
 set_option maxHeartbeats 0
 set_option Elab.async false
 
-theorem envExc_h28_b28_bits100_ok : checkPoisEnv 160 28 28 17 10 1044000000 envExc_h28_b28_bits100 = true := by decide +kernel
-theorem envDelta_h28_b28_bits100_ok : checkPoisEnv 160 28 28 17 10 1044000000 envDelta_h28_b28_bits100 = true := by decide +kernel
+theorem envExc_h28_b28_bits100_ok : checkPoisEnv 160 28 28 17 10 3114000000 envExc_h28_b28_bits100 = true := by decide +kernel
+theorem envDelta_h28_b28_bits100_ok : checkPoisEnv 160 28 28 17 10 3114000000 envDelta_h28_b28_bits100 = true := by decide +kernel
 theorem cover_h28_b28_bits100_ok : checkIntervalsCover 1267650600228229401496703205374 1 intervals_h28_b28_bits100 = true := by decide +kernel
 
 end leanSphincs.Security.Unified
