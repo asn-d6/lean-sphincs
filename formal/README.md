@@ -17,6 +17,7 @@ Reviewing `Statements/` and `Model/` shows that there is a scheme with the prope
 
 - `unforgeabilityStandardUsers` and `unforgeabilityAutomatedUsers` (`Statements/Security.lean`): proof of strong unforgeability (SUF-CMA) in the random
   permutation model, at 159 bits, for one user. See [`SECURITYMODEL.md`](SECURITYMODEL.md) for nuances on the bit-security notion.
+- `unforgeabilityStandardUsersLowerBits` and `unforgeabilityAutomatedUsersLowerBits` (`Statements/Security.lean`): the same below 159 bits. Past its limit a key keeps fewer bits: 144 bits up to 842,300 (standard) or 88,970,000 (automated) signing requests, 128 bits up to 3,343,000 or 454,300,000, 100 bits up to 18,860,000 or 3,114,000,000.
 - `multiUserUnforgeabilityStandardUsers` and `multiUserUnforgeabilityAutomatedUsers` (`Statements/Security.lean`):
   strong unforgeability for up to `2^k` users, at `159 − k` bits (see [`SECURITYMODEL.md`](SECURITYMODEL.md)).
 - `multiUserUnforgeabilityStandardSignMode` and `multiUserUnforgeabilityAutomatedSignMode` (`Statements/Security.lean`):
