@@ -7,6 +7,7 @@ public import Proof.Transfer.OneUser
 public import Proof.Transfer.Users
 public import Proof.Transfer.VerifierMode
 public import Proof.MultiUser.Main
+public import Proof.Spec.LowerLevels
 
 @[expose] public section
 
@@ -22,7 +23,8 @@ charged; key generation and the signer are not. The next two are for up to `2^k`
 less, in the mode `{direct, keygen, signer, verifier}`, which also charges key generation and the
 signer. The last two are for up to `2^10`, `2^20`, `2^30` and `2^40` users, in the mode
 `{direct, sign, verifier}`, which charges the adversary's own calls, its signing requests (one unit
-each) and the final verification.
+each) and the final verification. The two after them are again for one user in the mode `{direct, verifier}`,
+below 159 bits: past its limit a key keeps fewer bits, up to a larger bound on `signTarget`.
 -/
 
 namespace leanSphincs
@@ -153,5 +155,59 @@ theorem multiUserUnforgeabilityAutomatedSignMode :
       (securityBits := 143) :=
   ⟨MultiUser.stronglyUnforgeable_automated_users10, MultiUser.stronglyUnforgeable_automated_users20,
     MultiUser.stronglyUnforgeable_automated_users30, MultiUser.stronglyUnforgeable_automated_users40⟩
+
+/-- The standard profile below 159 bits, for one user in the counting mode `{direct, verifier}`: it keeps
+144 bits up to 842,300 signing requests, 128 bits up to 2,880,000 and 100 bits up to 4,684,000. For every
+adversary and every `q ≥ 1`, the probability that the adversary forges with at most that many signing requests
+and with at most `q` calls of `π` and `π⁻¹`, its own and those of the final verification, is at most
+`q · 2^-bits`. -/
+theorem unforgeabilityStandardUsersLowerBits :
+    StronglyUnforgeable (Spec.scheme .standard)
+      (maxUsers := 1)
+      (bounds := [({.signTarget}, 842_300)])
+      (mode := {.direct, .verifier})
+      (securityBits := 144) ∧
+    StronglyUnforgeable (Spec.scheme .standard)
+      (maxUsers := 1)
+      (bounds := [({.signTarget}, 2_880_000)])
+      (mode := {.direct, .verifier})
+      (securityBits := 128) ∧
+    StronglyUnforgeable (Spec.scheme .standard)
+      (maxUsers := 1)
+      (bounds := [({.signTarget}, 4_684_000)])
+      (mode := {.direct, .verifier})
+      (securityBits := 100) :=
+  ⟨Transfer.stronglyUnforgeable_one _ <|
+      stronglyUnforgeable_directVerifier Spec.standardUsers144 (Spec.verify_accept_calls .standard) le_rfl,
+    Transfer.stronglyUnforgeable_one _ <|
+      stronglyUnforgeable_directVerifier Spec.standardUsers128 (Spec.verify_accept_calls .standard) le_rfl,
+    Transfer.stronglyUnforgeable_one _ <|
+      stronglyUnforgeable_directVerifier Spec.standardUsers100 (Spec.verify_accept_calls .standard) le_rfl⟩
+
+/-- The automated profile below 159 bits, for one user in the counting mode `{direct, verifier}`: it keeps
+144 bits up to 88,970,000 signing requests, 128 bits up to 454,300,000 and 100 bits up to 1,044,000,000, as
+`unforgeabilityStandardUsersLowerBits`. -/
+theorem unforgeabilityAutomatedUsersLowerBits :
+    StronglyUnforgeable (Spec.scheme .automated)
+      (maxUsers := 1)
+      (bounds := [({.signTarget}, 88_970_000)])
+      (mode := {.direct, .verifier})
+      (securityBits := 144) ∧
+    StronglyUnforgeable (Spec.scheme .automated)
+      (maxUsers := 1)
+      (bounds := [({.signTarget}, 454_300_000)])
+      (mode := {.direct, .verifier})
+      (securityBits := 128) ∧
+    StronglyUnforgeable (Spec.scheme .automated)
+      (maxUsers := 1)
+      (bounds := [({.signTarget}, 1_044_000_000)])
+      (mode := {.direct, .verifier})
+      (securityBits := 100) :=
+  ⟨Transfer.stronglyUnforgeable_one _ <|
+      stronglyUnforgeable_directVerifier Spec.automatedUsers144 (Spec.verify_accept_calls .automated) le_rfl,
+    Transfer.stronglyUnforgeable_one _ <|
+      stronglyUnforgeable_directVerifier Spec.automatedUsers128 (Spec.verify_accept_calls .automated) le_rfl,
+    Transfer.stronglyUnforgeable_one _ <|
+      stronglyUnforgeable_directVerifier Spec.automatedUsers100 (Spec.verify_accept_calls .automated) le_rfl⟩
 
 end leanSphincs
