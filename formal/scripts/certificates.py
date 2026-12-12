@@ -89,6 +89,20 @@ PROFILES = (
     (20, 89600, 361721655239398469010226459513012779533283098624, 2.5, 3.1, 1e-7, True),
 )
 
+# The limits below D - 1 bits, by key and level: (b, bits, N, d_exc, d_del, min_pcell). A certificate covers
+# `1 .. 2^bits - 2`: above it the bound `(q + 900) / 2^bits` is at least 1. Its intervals have no Bellman step and
+# are checked at `2^(D - 1 - bits)` times the target (`checkIntervalAt`). Each N is the largest with four
+# significant digits that passes. At 100 bits, and for b = 20 at 128 bits, what stops N is the Poisson weight
+# of 44 hits, above which `checkPoisEnv` bounds a cover by 1.
+LOWER_LEVELS = (
+    (28, 144, 88970000, 3.2, 3.8, 1e-7),
+    (28, 128, 454300000, 3.2, 3.8, 1e-7),
+    (28, 100, 1044000000, 3.2, 3.8, 1e-7),
+    (20, 144, 842300, 2.5, 3.1, 1e-7),
+    (20, 128, 2880000, 2.5, 3.1, 1e-7),
+    (20, 100, 4684000, 2.5, 3.1, 1e-7),
+)
+
 # ---- Scheme constants (leanSPHINCS H=28) ----
 D = 160
 V = 40
@@ -104,7 +118,8 @@ SCALE_INT = 1 << (D - H)
 SCALE_Q = Fraction(SCALE_INT)
 SCALE_FLT = float(SCALE_INT)
 E_LOW_Q = Fraction(27182818283, 10 ** 10)
-# The level of the intervals without the Bellman step: they are checked at `D - 1 - log2(LEVEL_SCALE)` bits.
+# The level of the intervals without the Bellman step: they are checked at `D - 1 - log2(LEVEL_SCALE)` bits
+# (`checkIntervalAt`). `build_cert_for` sets it.
 LEVEL_SCALE = Fraction(1)
 
 
@@ -930,7 +945,9 @@ def build_delta_cands_exact(b: int, envD):
 
 
 def build_cert_for(b: int, N: int, qCut: int, d_exc: float = 2.6, d_del: float = 3.1,
-                   min_pcell: float = 2e-7, kMax: int = 176, verbose: bool = True):
+                   min_pcell: float = 2e-7, kMax: int = 176, verbose: bool = True, bits: int = D - 1):
+    global LEVEL_SCALE
+    LEVEL_SCALE = Fraction(1 << (D - 1 - bits))
     t0 = time.time()
     envE = build_pois_env_exact(b, N, kMax, d_exc, min_pcell)
     envD = build_pois_env_exact(b, N, kMax, d_del, min_pcell)
@@ -1249,7 +1266,7 @@ def build_cert_for(b: int, N: int, qCut: int, d_exc: float = 2.6, d_del: float =
     assert qCut < cur
 
     cert = dict(
-        b=b, N=N, qCut=qCut,
+        b=b, N=N, qCut=qCut, bits=bits,
         envExc=envE, envDelta=envD,
         excTabs=excTabs_p, nearTabs=nearTabs_p, p1Tabs=p1Tabs_p,
         deltaCands=deltaCands_p, intervals=ivs_p,
@@ -1342,6 +1359,12 @@ def emit_unified_lean(cert, out_dir: str, mod_prefix: str, tag: str, cover_info)
     """Emit parallelizable Lean modules under out_dir and a top-level file."""
     os.makedirs(out_dir, exist_ok=True)
     b = cert['b']; N = cert['N']; qCut = cert['qCut']
+    # The checks of the intervals and of the certificate: at D - 1 bits, or at the level of the certificate.
+    if cert['bits'] == D - 1:
+        iv_check, cert_check, cert_parts = f"checkInterval {D}", f"checkUnifiedCert {D}", "checkUnifiedCert_of_parts"
+    else:
+        iv_check, cert_check = f"checkIntervalAt {D} {cert['bits']}", f"checkUnifiedCertAt {D} {cert['bits']}"
+        cert_parts = "checkUnifiedCertAt_of_parts"
 
     # Helper to split list into chunks
     def chunks(lst, sz):
@@ -1518,7 +1541,7 @@ def emit_unified_lean(cert, out_dir: str, mod_prefix: str, tag: str, cover_info)
         mname = f"UIvs{mi}"
         submods.append(f"{mod_prefix}.{mname}")
         lines = cert_header + [
-            f"theorem intervals_{tag}_{ci}_ok : intervals_{tag}_{ci}.all (checkInterval {D} {V} {H} {b} {K} {A} {N} envExc_{tag} envDelta_{tag} excTabs_{tag} nearTabs_{tag} p1Tabs_{tag} deltaCands_{tag}) = true := by decide +kernel"
+            f"theorem intervals_{tag}_{ci}_ok : intervals_{tag}_{ci}.all ({iv_check} {V} {H} {b} {K} {A} {N} envExc_{tag} envDelta_{tag} excTabs_{tag} nearTabs_{tag} p1Tabs_{tag} deltaCands_{tag}) = true := by decide +kernel"
             for ci in cis] + ["", "end leanSphincs.Security.Unified"]
         with open(os.path.join(out_dir, f"{mname}.lean"), "w") as f:
             f.write("\n".join(lines) + "\n")
@@ -1540,8 +1563,8 @@ def emit_unified_lean(cert, out_dir: str, mod_prefix: str, tag: str, cover_info)
         "", "@[expose] public section", "",
         "namespace leanSphincs.Security.Unified", "",
         "set_option maxHeartbeats 0", "",
-        f"theorem cert_{tag}_ok : checkUnifiedCert {D} {V} {H} {b} {K} {A} {N} cert_{tag} = true :=",
-        f"  checkUnifiedCert_of_parts (by decide) (by decide) (by decide)",
+        f"theorem cert_{tag}_ok : {cert_check} {V} {H} {b} {K} {A} {N} cert_{tag} = true :=",
+        f"  {cert_parts} (by decide) (by decide) (by decide)",
         f"    envExc_{tag}_ok envDelta_{tag}_ok",
         f"    {exc_all_pf}",
         f"    {near_all_pf}",
@@ -1630,6 +1653,68 @@ end leanSphincs.LifetimesH28
 """
 
 
+def lower_name(b: int, bits: int) -> str:
+    """The directory of the certificate of a lower level, under `Proof/Certificates/H28`."""
+    return f"B{b}Bits{bits}"
+
+
+def lower_tag(b: int, bits: int) -> str:
+    return f"h28_b{b}_bits{bits}"
+
+
+def h28_bits_text() -> str:
+    imports = "\n".join(f"public import Proof.Certificates.H28.{lower_name(b, bits)}.UCheck"
+                        for b, bits, *_ in LOWER_LEVELS)
+    return f"""module
+
+{imports}
+
+/-! Certificates for the FORS lifetimes below 159 bits (generated by `scripts/certificates.py`, checked by the
+kernel with `decide +kernel`): the two keys of `Certificates/H28.lean`, at larger limits. Each is a unified
+certificate checked at its level (`checkUnifiedCertAt`, `Checkers/Unified.lean`) that covers the budgets
+`1 ≤ x ≤ 2^bits - 2`. Its intervals have no Bellman step: their total is compared with `2^(159 - bits)` times
+the target. -/
+"""
+
+
+def lifetimes_h28_bits_text() -> str:
+    kept = {28: "Every instance kept", 20: "The instances below 2^20 (2^10 of the 2^18 leaves of the top layer)"}
+    theorems = []
+    for b, bits, N, *_ in LOWER_LEVELS:
+        cert = f"Unified.cert_{lower_tag(b, bits)}"
+        theorems.append(f"""/-- {kept[b]}, {bits} bits: {N:,} signatures. -/
+theorem kept{b}_bits{bits} (P : Params) (hb0 : 0 < keptHeight topLayer) (hD : digestBits = {D})
+    (hv : numChains ≤ {V}) (hnb : EncodingCode.neighborBound + 1 = {NB})
+    (hH : totalHeight = {H}) (hb : subtreeHeight = {b}) (hk : forsTrees = {K}) (ha : forsHeight = {A})
+    (hV : verifierHashCalls = 898) (hN : signatureLimit = {N}) :
+    SecurityBits P {bits} 900 := by
+  have h := @det_bitsUnifiedAt P hb0 {D} {bits} {V} {H} {b} {K} {A} {N} hD (by decide) hv (by decide) hnb hH hb hk ha
+    hN (by omega) {cert} {cert}_ok (by decide)
+  rwa [hV] at h
+""")
+    body = "\n".join(theorems)
+    return f"""module
+
+public import Proof.Own.Closing
+public import Proof.Certificates.H28Bits
+
+@[expose] public section
+
+/-! Proofs of the lifetimes below 159 bits of the key of height 28, at the adversary's own count: an adversary
+that itself makes at most `q` hash calls forges with probability at most `(q + 900) / 2^bits`, where 900 is the
+898 hash calls of one verification and 2 (`SecurityBits`, `Rom/Game.lean`). Each theorem holds for every
+`Params` with the key's fields and applies the closing theorem of a level below `D - 1` bits
+(`det_bitsUnifiedAt`, `Own/Closing.lean`) to a certificate of `Certificates/H28Bits.lean`. -/
+
+namespace leanSphincs.LifetimesH28
+
+open Security ForsPotential
+
+{body}
+end leanSphincs.LifetimesH28
+"""
+
+
 def _write_file(path: str, text: str) -> str:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
@@ -1638,12 +1723,13 @@ def _write_file(path: str, text: str) -> str:
 
 
 def _run_unified_task(args):
-    b, N, qCut, d_exc, d_del, min_pcell, out_dir, mod_prefix, tag = args
+    b, N, qCut, d_exc, d_del, min_pcell, out_dir, mod_prefix, tag, bits = args
     t0 = time.time()
-    cert, wm, _ = build_cert_for(b, N, qCut, d_exc=d_exc, d_del=d_del, min_pcell=min_pcell, verbose=True)
-    assert cert is not None, f"Failed to build unified cert for b={b} N={N} (wm={wm})"
+    cert, wm, _ = build_cert_for(b, N, qCut, d_exc=d_exc, d_del=d_del, min_pcell=min_pcell, verbose=True, bits=bits)
+    assert cert is not None, f"Failed to build unified cert for b={b} N={N} at {bits} bits (wm={wm})"
     submods = emit_unified_lean(cert, out_dir, mod_prefix, tag, None)
-    return (f"unified b{b}", len(submods) + 1, time.time() - t0, wm)
+    label = f"unified b{b}" if bits == D - 1 else f"unified b{b}, {bits} bits"
+    return (label, len(submods) + 1, time.time() - t0, wm)
 
 
 def _run_heavy_task(args):
@@ -1669,9 +1755,13 @@ def regen(root: str, jobs: int):
         out_dir = os.path.join(cert_root, sub)
         mod_prefix = f"Proof.Certificates.H28.{sub}"
         tag = f"h28_b{b}"
-        unified_tasks.append((b, N, qCut, d_exc, d_del, min_pcell, out_dir, mod_prefix, tag))
+        unified_tasks.append((b, N, qCut, d_exc, d_del, min_pcell, out_dir, mod_prefix, tag, D - 1))
         if has_heavy:
             heavy_tasks.append((b, N, qCut + 1, out_dir, mod_prefix, tag))
+    for b, bits, N, d_exc, d_del, min_pcell in LOWER_LEVELS:
+        sub = lower_name(b, bits)
+        unified_tasks.append((b, N, (1 << bits) - 2, d_exc, d_del, min_pcell, os.path.join(cert_root, sub),
+                              f"Proof.Certificates.H28.{sub}", lower_tag(b, bits), bits))
 
     n_tasks = len(unified_tasks) + len(heavy_tasks)
     results = []
@@ -1691,8 +1781,10 @@ def regen(root: str, jobs: int):
     _write_file(os.path.join(cert_root, "B28.lean"), B28_TEXT)
     _write_file(os.path.join(cert_root, "B20.lean"), B20_TEXT)
     _write_file(os.path.join(root, "Proof", "LifetimesH28.lean"), LIFETIMES_H28_TEXT)
+    _write_file(os.path.join(root, "Proof", "Certificates", "H28Bits.lean"), h28_bits_text())
+    _write_file(os.path.join(root, "Proof", "LifetimesH28Bits.lean"), lifetimes_h28_bits_text())
 
-    total_files = 4 + sum(n for _, n, _, _ in results)
+    total_files = 6 + sum(n for _, n, _, _ in results)
     for label, n, dt, wm in results:
         extra = f" (wm={wm:+.6f})" if label.startswith("unified") else ""
         print(f"  {label}: {n} files in {dt:.1f}s{extra}", flush=True)
