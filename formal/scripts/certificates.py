@@ -28,6 +28,7 @@ Usage
 -----
     python3 scripts/certificates.py regen [ROOT] [--jobs N]
     python3 scripts/certificates.py probe <b> <N> [qCut] [d_exc] [d_del] [min_pcell]
+    python3 scripts/certificates.py probe <b> <N> [d_exc] [d_del] [min_pcell] --bits <bits>
 
 `regen` rewrites every generated certificate file under `ROOT` (default: `formal/`), byte for byte identical
 to the committed tree, overwriting only the files it emits. Then run `lake build` to have the kernel check
@@ -50,6 +51,10 @@ inequality (`margin <= 0`, i.e., `loss - delta_lb + exc + cov + h + gNew + p2 <=
       - `N = 89,600` passes all unified intervals (`worst_margin = -0.000004`) and the single tail heavy cover
         on `[qCut + 1, 2^159]` (`det_bitsUnified`).
       - Just above at `N = 89,700`, the Bellman intervals fail (`worst_margin = +0.000180`).
+
+The limits below 159 bits (`LOWER_LEVELS`) are searched with `probe --bits`, at the margins of the key: the largest
+`N` with four significant digits whose intervals all pass. The certificate covers `1 .. 2^bits - 2` and its
+envelopes have `LOWER_WEIGHTS` Poisson weights.
 """
 
 import math
@@ -1806,11 +1811,22 @@ if __name__ == "__main__":
         i = argv.index("--jobs")
         jobs = int(argv[i + 1])
         argv = argv[:i] + argv[i + 2:]
+    bits = D - 1
+    if "--bits" in argv:
+        i = argv.index("--bits")
+        bits = int(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
     if not argv:
         sys.exit(__doc__)
     cmd = argv[0]
     if cmd == "regen" and len(argv) <= 2:
         regen(argv[1] if len(argv) > 1 else ROOT, jobs)
+    elif cmd == "probe" and len(argv) >= 3 and bits != D - 1:
+        d_exc = float(argv[3]) if len(argv) > 3 else 2.6
+        d_del = float(argv[4]) if len(argv) > 4 else 3.1
+        min_p = float(argv[5]) if len(argv) > 5 else 1e-7
+        build_cert_for(int(argv[1]), int(argv[2]), (1 << bits) - 2, d_exc=d_exc, d_del=d_del, min_pcell=min_p,
+                       verbose=True, bits=bits, weights=LOWER_WEIGHTS)
     elif cmd == "probe" and len(argv) >= 3:
         b = int(argv[1])
         N = int(argv[2])
