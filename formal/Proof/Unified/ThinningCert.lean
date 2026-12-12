@@ -3059,6 +3059,86 @@ theorem cHit_slack_absorb [Params] {x xHi Q : ℕ} (hx1 : 1 ≤ x) (hxHi : x ≤
     _ = (Pwin + 2 * (((x + 1 : ℕ) : ℝ≥0∞) / 2 ^ 256)) + 2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by ring
     _ ≤ T + 2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := add_le_add hPwin_le le_rfl
 
+/-- A bound at `digestBits - 1` bits is a bound at `bits < digestBits` bits. -/
+theorem budget_div_bits_le [Params] {bits : ℕ} (hbits : bits < digestBits) (y : ℕ) :
+    (y : ℝ≥0∞) / ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞) ≤ (y : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) :=
+  ENNReal.div_le_div_left (by exact_mod_cast Nat.pow_le_pow_right (by norm_num) (by omega)) _
+
+/-- `cHit_slack_absorb` at `bits < digestBits` bits: a target `2^(digestBits - 1 - bits)` times larger gives the
+bound `(x + 1) / 2^bits`. -/
+theorem cHit_slack_absorb_bits [Params] {bits x xHi Q : ℕ} (hbits : bits < digestBits) (hx1 : 1 ≤ x)
+    (hxHi : x ≤ xHi) (h2x : 2 * xHi < 2 ^ digestBits) (hN38 : signatureLimit < 2 ^ 38)
+    (hc0 : cHit ≠ 0) (hct : cHit ≠ ⊤) (Pwin : ℝ≥0∞)
+    (hmain : cHit * Pwin ≤
+      (2 * (x : ℝ≥0∞) * ν) * ENNReal.ofReal
+        (((1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (xHi : ℚ)) * (2 : ℚ) ^ (digestBits - 1 - bits) : ℚ) : ℝ) +
+      lam (H0.LmaxOf x) 0 x + (x : ℝ≥0∞) * ν * ν +
+      ((4 * (x + signatureLimit) : ℕ) : ℝ≥0∞) * expectedFail) :
+    Pwin + 2 * ((Q : ℝ≥0∞) / 2 ^ 256) ≤
+      ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) +
+        2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
+  -- the rate, and the terms at `digestBits - 1` bits
+  obtain ⟨W, hW⟩ : ∃ W : ℝ≥0∞, W = ((2 ^ (digestBits - 1 - bits) : ℕ) : ℝ≥0∞) := ⟨_, rfl⟩
+  obtain ⟨t, ht⟩ : ∃ t : ℝ≥0∞, t = ENNReal.ofReal (((1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (xHi : ℚ)) : ℚ) : ℝ) :=
+    ⟨_, rfl⟩
+  obtain ⟨E, hE⟩ : ∃ E : ℝ≥0∞, E = lam (H0.LmaxOf x) 0 x + (x : ℝ≥0∞) * ν * ν +
+      ((4 * (x + signatureLimit) : ℕ) : ℝ≥0∞) * expectedFail := ⟨_, rfl⟩
+  have hW1 : 1 ≤ W := by rw [hW]; exact_mod_cast Nat.one_le_two_pow
+  have hW0 : W ≠ 0 := (lt_of_lt_of_le one_pos hW1).ne'
+  have hWt : W ≠ ⊤ := by rw [hW]; exact ENNReal.natCast_ne_top _
+  have htW : ENNReal.ofReal
+      (((1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (xHi : ℚ)) * (2 : ℚ) ^ (digestBits - 1 - bits) : ℚ) : ℝ) = t * W := by
+    have h0 : (0 : ℝ) ≤ (((1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (xHi : ℚ)) : ℚ) : ℝ) := by
+      have : (0 : ℚ) ≤ (1 - 1 / (2 : ℚ) ^ 40) * (1 + 1 / (xHi : ℚ)) := mul_nonneg (by norm_num) (by positivity)
+      exact_mod_cast this
+    rw [Rat.cast_mul, ENNReal.ofReal_mul h0, ← ht, hW]
+    congr 1
+    rw [Rat.cast_pow, Rat.cast_ofNat, ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
+    push_cast
+    rfl
+  -- a winning probability at `digestBits - 1` bits, of which `Pwin` is at most `W` times
+  obtain ⟨P₀, hP₀⟩ : ∃ P₀ : ℝ≥0∞, P₀ = ((2 * (x : ℝ≥0∞) * ν) * t + E) / cHit := ⟨_, rfl⟩
+  have hP₀eq : cHit * P₀ = (2 * (x : ℝ≥0∞) * ν) * t + E := by rw [hP₀]; exact ENNReal.mul_div_cancel hc0 hct
+  have hX : cHit * Pwin ≤ W * ((2 * (x : ℝ≥0∞) * ν) * t + E) := by
+    calc cHit * Pwin ≤ (2 * (x : ℝ≥0∞) * ν) * (t * W) + E := by
+          rw [← htW, hE]; exact hmain.trans (le_of_eq (by ring))
+      _ ≤ W * ((2 * (x : ℝ≥0∞) * ν) * t) + W * E :=
+          add_le_add (le_of_eq (by ring)) (by simpa using mul_le_mul' hW1 (le_refl E))
+      _ = _ := (mul_add _ _ _).symm
+  have hPwin : Pwin ≤ W * P₀ := by
+    rw [hP₀, ← mul_div_assoc, ENNReal.le_div_iff_mul_le (Or.inl hc0) (Or.inl hct), mul_comm]
+    exact hX
+  have hold := cHit_slack_absorb (Q := Q) hx1 hxHi h2x hN38 P₀
+    (le_of_eq (hP₀eq.trans (by rw [ht, hE]; ring)))
+  -- the seed term of the right side is at most that of the left: their difference stays on the left
+  obtain ⟨c, hc⟩ : ∃ c : ℝ≥0∞, c = 2 * ((Q : ℝ≥0∞) / 2 ^ 256) := ⟨_, rfl⟩
+  obtain ⟨R, hR⟩ : ∃ R : ℝ≥0∞, R = 2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := ⟨_, rfl⟩
+  obtain ⟨T, hT⟩ : ∃ T : ℝ≥0∞, T = ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞) := ⟨_, rfl⟩
+  rw [← hc, ← hR, ← hT] at hold
+  rw [← hc, ← hR]
+  have hRc : R ≤ c := by
+    rw [hR, hc]
+    exact mul_le_mul' le_rfl (ENNReal.div_le_div_right (by exact_mod_cast Nat.sub_le Q (x + 1)) _)
+  have hRt : R ≠ ⊤ := by
+    rw [hR]
+    exact ENNReal.mul_ne_top (by norm_num) (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) (by positivity))
+  obtain ⟨δ, hδ⟩ : ∃ δ, c = R + δ := ⟨c - R, (add_tsub_cancel_of_le hRc).symm⟩
+  have h3 : P₀ + δ ≤ T := by
+    have : P₀ + δ + R ≤ T + R := by rw [add_assoc, add_comm δ R, ← hδ]; exact hold
+    exact (ENNReal.add_le_add_iff_right hRt).1 this
+  have hTW : ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) = W * T := by
+    have hpow : ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞) = ((2 ^ bits : ℕ) : ℝ≥0∞) * W := by
+      rw [hW, ← Nat.cast_mul, ← pow_add]
+      congr 2
+      omega
+    rw [hT, hpow, ← mul_div_assoc, mul_comm W, ENNReal.mul_div_mul_right _ _ hW0 hWt]
+  calc Pwin + c ≤ W * P₀ + (R + δ) := by rw [← hδ]; exact add_le_add hPwin le_rfl
+    _ ≤ W * P₀ + (R + W * δ) :=
+        add_le_add le_rfl (add_le_add le_rfl (by simpa using mul_le_mul' hW1 (le_refl δ)))
+    _ = W * (P₀ + δ) + R := by ring
+    _ ≤ W * T + R := add_le_add (mul_le_mul' le_rfl h3) le_rfl
+    _ = _ := by rw [hTW]
+
 /-- Helper: `cellProb μ c > 0` for `μ > 0` and `cellSum c ≤ 2^b`, hence `0 ≤ env.cellP.getD i 0`. -/
 theorem env_cellP_nonneg [Params] {env : PoisEnvCert} (hp : PoisEnvProps env) {i : ℕ} (hi : i < env.cells.length) :
     (0 : ℝ) ≤ env.cellP.getD i 0 := by
@@ -5016,7 +5096,7 @@ theorem checkInterval_sound_bellman [Params] (hb0 : 0 < keptHeight topLayer)
 
 set_option maxHeartbeats 1200000 in
 /-- Soundness of one interval certificate `iv` for any `x ∈ [iv.xLo, iv.xHi]`. -/
-theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
+theorem checkIntervalAt_sound [Params] (hb0 : 0 < keptHeight topLayer)
     (hHD : totalHeight ≤ digestBits) (hk4 : 4 ≤ forsTrees) (hb32 : 2 ^ subtreeHeight < 2 ^ 32)
     (hnb : neighborBound + 1 = 1561) {v : ℕ} (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ digestBits) (hN38 : signatureLimit < 2 ^ 38)
     {envE envD : PoisEnvCert} (hpE : PoisEnvProps envE) (hpD : PoisEnvProps envD)
@@ -5025,17 +5105,17 @@ theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
     (hnearTabs : ∀ t ∈ nearTabs, checkHingeTable digestBits totalHeight subtreeHeight forsTrees forsHeight 1 envE t = true)
     (hp1Tabs : ∀ t ∈ p1Tabs, checkHingeTable digestBits totalHeight subtreeHeight forsTrees forsHeight 0 envE t = true)
     (hdeltaCands : ∀ dc ∈ deltaCands, checkDeltaCand digestBits totalHeight subtreeHeight forsTrees forsHeight envD dc = true)
-    {iv : IntervalCert}
-    (hok : checkInterval digestBits v totalHeight subtreeHeight forsTrees forsHeight signatureLimit
+    {iv : IntervalCert} {bits : ℕ} (hbits : bits < digestBits)
+    (hok : checkIntervalAt digestBits bits v totalHeight subtreeHeight forsTrees forsHeight signatureLimit
       envE envD excTabs nearTabs p1Tabs deltaCands iv = true)
     (Q : ℕ) (hQ : Q < 2 ^ 256) (a x : ℕ) (hxLo : iv.xLo ≤ x) (hxHi : x ≤ iv.xHi)
     (adversary : Game.Adversary) (hbound : Game.HasHashQueryBound adversary Q)
     (hown : Game.HasOwnQueryBound adversary a) (hax : a + verifierHashCalls ≤ x) :
     Game.forgeAdvantage adversary ≤
-      ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞) +
+      ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) +
         2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
   -- Unpack `checkInterval` cleanly
-  unfold checkInterval at hok
+  unfold checkIntervalAt at hok
   dsimp only at hok
   -- Common abbreviations
   set S : ℚ := (2 : ℚ) ^ digestBits
@@ -5339,8 +5419,9 @@ theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
   cases hub : iv.useBellman
   · -- Branch 1: Pure `RouteOnlyA` (`!iv.useBellman`)
     simp only [hub, Bool.not_false, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at hok
-    have hsum_le : lossRat + excRat + gNewRat ≤ targetRat := hok.2
-    set RHS : ℝ≥0∞ := (2 * (x : ℝ≥0∞) * ν) * ENNReal.ofReal (targetRat : ℝ) +
+    have hsum_le : lossRat + excRat + gNewRat ≤ targetRat * (2 : ℚ) ^ (digestBits - 1 - bits) := hok.2
+    set RHS : ℝ≥0∞ := (2 * (x : ℝ≥0∞) * ν) *
+        ENNReal.ofReal ((targetRat * (2 : ℚ) ^ (digestBits - 1 - bits) : ℚ) : ℝ) +
       lam (H0.LmaxOf x) 0 x + (x : ℝ≥0∞) * ν * ν + ((4 * (x + signatureLimit) : ℕ) : ℝ≥0∞) * expectedFail
     have hc_pos : cHit ≠ 0 := by
       unfold cHit digestAttemptLimit
@@ -5403,7 +5484,8 @@ theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
         _ ≤ RHS := (add_le_add (add_le_add (mul_le_mul_right (ENNReal.ofReal_le_ofReal (by exact_mod_cast hsum_le)) _) le_rfl) le_rfl).trans
               (add_le_add le_self_add le_rfl)
     exact (Det.forgeAdvantage_le_seedFree adversary Q hbound (RHS / cHit) hstep_seed).trans
-      (cHit_slack_absorb hx1 hxHi h2xHi hN38 (RHS / cHit) (le_of_eq (ENNReal.mul_div_cancel hc_pos hc_nt)))
+      (cHit_slack_absorb_bits hbits hx1 hxHi h2xHi hN38 hc_pos hc_nt (RHS / cHit)
+        (le_of_eq (ENNReal.mul_div_cancel hc_pos hc_nt)))
   · -- Branch 2: Full `RouteBellman` (`iv.useBellman = true`)
     simp only [hub, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at hok
     rcases hok with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, hxLo2⟩, hbHi_pos⟩, hrCap0⟩, hrCap1⟩, hccArg16⟩, hbpA⟩, hbpB⟩,
@@ -5452,6 +5534,7 @@ theorem checkInterval_sound [Params] (hb0 : 0 < keptHeight topLayer)
     have hqQ : lossRat - dlbRat + excRat + covRat + hRat + gNewRat + price2Rat + nearDropRat ≤ targetRat := by
       dsimp only [hRat, nearHinge, p1Hinge]; simp only [useTabs, Bool.and_eq_true, decide_eq_true_eq]
       exact hsum_le
+    refine le_trans ?_ (add_le_add (budget_div_bits_le hbits (x + 1)) le_rfl)
     exact checkInterval_sound_bellman (excRat := excRat) (lossRat := lossRat) hb0 hHD hk4 hb32 hnb hv hvS hN38 hpE hpD
       hnearTabs hp1Tabs hdeltaCands hub Q hQ a x hxLo hxHi adversary hbound hown hax hwbar1 hx1 hxS hxHiS hS_mul_ν
       h2xHi hbHi0 hcov0 hcov1 hLmax_le hfair_x hloss_le hexc_le h1tE_pos hloss_nn hexc_nn hxLo2 hbHi_pos hrCap0
@@ -5477,20 +5560,21 @@ theorem checkIntervalsCover_sound (qCut : ℕ) : ∀ (cur : ℕ) (ivs : List Int
       · obtain ⟨iv', hmem, h1, h2⟩ := checkIntervalsCover_sound qCut (iv.xHi + 1) rest hrest x (by omega) hq
         exact ⟨iv', List.mem_cons_of_mem _ hmem, h1, h2⟩
 
-/-- Main unified small-budget theorem covering every `x ∈ [1, cert.qCut]`. -/
-theorem det_small_caseUnified [Params] (hb0 : 0 < keptHeight topLayer) (D v H b k a N : ℕ)
-    (hD : digestBits = D) (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ D) (hnb : neighborBound + 1 = 1561)
+/-- Main unified small-budget theorem covering every `x ∈ [1, cert.qCut]`, at `bits < D` bits. -/
+theorem det_small_caseUnifiedAt [Params] (hb0 : 0 < keptHeight topLayer) (D bits v H b k a N : ℕ)
+    (hD : digestBits = D) (hbits : bits < D) (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ D)
+    (hnb : neighborBound + 1 = 1561)
     (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k) (ha : forsHeight = a)
     (hN : signatureLimit = N)
-    (cert : UnifiedCert) (hok : checkUnifiedCert D v H b k a N cert = true)
+    (cert : UnifiedCert) (hok : checkUnifiedCertAt D bits v H b k a N cert = true)
     (Q : ℕ) (hQ : Q < 2 ^ 256) (own x : ℕ) (hx1 : 1 ≤ x) (hxCut : x ≤ cert.qCut)
     (adversary : Game.Adversary) (hbound : Game.HasHashQueryBound adversary Q)
     (hown : Game.HasOwnQueryBound adversary own) (hax : own + verifierHashCalls ≤ x) :
     Game.forgeAdvantage adversary ≤
-      ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞) +
+      ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) +
         2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
   subst hD hH hb hk ha hN
-  unfold checkUnifiedCert at hok
+  unfold checkUnifiedCertAt at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   rcases hok with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hHD, hk4⟩, _⟩, hEnvE⟩, hEnvD⟩, hExc⟩, hNear⟩, hP1⟩, hDC⟩, hCov⟩, hIvs⟩
   have hpE := checkPoisEnv_sound hHD cert.envExc hEnvE
@@ -5519,8 +5603,24 @@ theorem det_small_caseUnified [Params] (hb0 : 0 < keptHeight topLayer) (D v H b 
     omega
   obtain ⟨iv, hiv_mem, hiv_lo, hiv_hi⟩ := checkIntervalsCover_sound cert.qCut 1 cert.intervals hCov x hx1 hxCut
   rw [List.all_eq_true] at hExc hNear hP1 hDC hIvs
-  exact checkInterval_sound hb0 hHD hk4 hb32 hnb hv hvS hN38 hpE hpD hExc hNear hP1 hDC (hIvs iv hiv_mem)
+  exact checkIntervalAt_sound hb0 hHD hk4 hb32 hnb hv hvS hN38 hpE hpD hExc hNear hP1 hDC hbits (hIvs iv hiv_mem)
     Q hQ own x hiv_lo hiv_hi adversary hbound hown hax
+
+/-- The same at `D - 1` bits, from the check `checkUnifiedCert`. -/
+theorem det_small_caseUnified [Params] (hb0 : 0 < keptHeight topLayer) (D v H b k a N : ℕ)
+    (hD : digestBits = D) (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ D) (hnb : neighborBound + 1 = 1561)
+    (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k) (ha : forsHeight = a)
+    (hN : signatureLimit = N)
+    (cert : UnifiedCert) (hok : checkUnifiedCert D v H b k a N cert = true)
+    (Q : ℕ) (hQ : Q < 2 ^ 256) (own x : ℕ) (hx1 : 1 ≤ x) (hxCut : x ≤ cert.qCut)
+    (adversary : Game.Adversary) (hbound : Game.HasHashQueryBound adversary Q)
+    (hown : Game.HasOwnQueryBound adversary own) (hax : own + verifierHashCalls ≤ x) :
+    Game.forgeAdvantage adversary ≤
+      ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ (digestBits - 1) : ℕ) : ℝ≥0∞) +
+        2 * (((Q - (x + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
+  subst hD
+  exact det_small_caseUnifiedAt hb0 digestBits (digestBits - 1) v H b k a N rfl
+    (Nat.sub_lt digestBits_pos one_pos) hv hvS hnb hH hb hk ha hN cert hok Q hQ own x hx1 hxCut adversary hbound hown hax
 
 end UnifiedClosing
 

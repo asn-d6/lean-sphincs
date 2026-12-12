@@ -104,6 +104,8 @@ SCALE_INT = 1 << (D - H)
 SCALE_Q = Fraction(SCALE_INT)
 SCALE_FLT = float(SCALE_INT)
 E_LOW_Q = Fraction(27182818283, 10 ** 10)
+# The level of the intervals without the Bellman step: they are checked at `D - 1 - log2(LEVEL_SCALE)` bits.
+LEVEL_SCALE = Fraction(1)
 
 
 # ---- Exact bit-for-bit mirror of Proof/Checkers/Basic.lean + Options.lean + Unified.lean ----
@@ -520,7 +522,7 @@ def check_interval_q(b, N, envE, envD, excTabs, nearTabs, p1Tabs, deltaCands, iv
     covRat = (iv['covCap'] / 2) * (uHi * meanP_mul)
     if not iv['useBellman']:
         tot = lossRat + excRat + gNewRat
-        return (okCommon and tot <= targetRat), tot - targetRat
+        return (okCommon and tot <= targetRat * LEVEL_SCALE), tot / LEVEL_SCALE - targetRat
     ccArg = Fraction(iv['xHi'] * (V + 1)) / (S_Q - Fraction(V + 1))
     ccLo = Fraction(1) / exp_up(ccArg, 4, 64)
     dcap = iv['bHi'] / NB

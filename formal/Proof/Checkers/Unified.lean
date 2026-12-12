@@ -411,7 +411,10 @@ structure IntervalCert where
   jDel : ℕ            -- series terms for `expLow` in `bellmanDelta`
   candChoices : List (Option ℕ)  -- per cell in `envDelta.cells`, index into `deltaCands` (or `none` for 0)
 
-def checkInterval (D v H b k a N : ℕ) (envE envD : PoisEnvCert)
+/-- The check of one interval at `bits ≤ D - 1` bits. Without the Bellman step, the total is compared with the
+target times `2^(D - 1 - bits)`: the bound of the interval is `(x + 1) / 2^bits`. With the Bellman step the check
+is that of `D - 1` bits, whose bound is at most that of `bits` bits. -/
+def checkIntervalAt (D bits v H b k a N : ℕ) (envE envD : PoisEnvCert)
     (excTabs nearTabs p1Tabs : List HingeTableCert) (deltaCands : List DeltaCandCert)
     (iv : IntervalCert) : Bool :=
   let S : ℚ := (2 : ℚ) ^ D
@@ -504,7 +507,7 @@ def checkInterval (D v H b k a N : ℕ) (envE envD : PoisEnvCert)
   if !iv.useBellman then
     -- Pure `RouteOnlyA` (`large_seedFree_boundOnlyA`): ZERO `covRat`, ZERO `hRat`, ZERO `nearDropRat`!
     okCommon &&
-    decide (lossRat + excRat + gNewRat ≤ targetRat)
+    decide (lossRat + excRat + gNewRat ≤ targetRat * (2 : ℚ) ^ (D - 1 - bits))
   else
     let ccArg := ((iv.xHi : ℚ) * ((v + 1 : ℕ) : ℚ)) / (S - ((v + 1 : ℕ) : ℚ))
     let ccLo := 1 / expUp ccArg 4 64
@@ -552,6 +555,12 @@ def checkInterval (D v H b k a N : ℕ) (envE envD : PoisEnvCert)
     decide (0 ≤ dlbRat) &&
     decide (lossRat - dlbRat + excRat + covRat + hRat + gNewRat + price2Rat + nearDropRat ≤ targetRat)
 
+/-- The check of one interval at `D - 1` bits. -/
+def checkInterval (D v H b k a N : ℕ) (envE envD : PoisEnvCert)
+    (excTabs nearTabs p1Tabs : List HingeTableCert) (deltaCands : List DeltaCandCert)
+    (iv : IntervalCert) : Bool :=
+  checkIntervalAt D (D - 1) v H b k a N envE envD excTabs nearTabs p1Tabs deltaCands iv
+
 /-- Verify that a list of intervals covers `[1, qCut]` contiguously. -/
 def checkIntervalsCover (qCut : ℕ) : ℕ → List IntervalCert → Bool
   | cur, [] => decide (qCut < cur)
@@ -584,6 +593,26 @@ def checkUnifiedCert (D v H b k a N : ℕ) (cert : UnifiedCert) : Bool :=
   cert.intervals.all (checkInterval D v H b k a N cert.envExc cert.envDelta
     cert.excTabs cert.nearTabs cert.p1Tabs cert.deltaCands)
 
+/-- The check of a certificate at `bits ≤ D - 1` bits: that of `checkUnifiedCert`, its intervals checked at
+`bits` bits (`checkIntervalAt`). -/
+def checkUnifiedCertAt (D bits v H b k a N : ℕ) (cert : UnifiedCert) : Bool :=
+  decide (H ≤ D) &&
+  decide (4 ≤ k) &&
+  decide (1 ≤ cert.qCut) &&
+  checkPoisEnv D H b k a N cert.envExc &&
+  checkPoisEnv D H b k a N cert.envDelta &&
+  cert.excTabs.all (checkHingeTable D H b k a 0 cert.envExc) &&
+  cert.nearTabs.all (checkHingeTable D H b k a 1 cert.envExc) &&
+  cert.p1Tabs.all (checkHingeTable D H b k a 0 cert.envExc) &&
+  cert.deltaCands.all (checkDeltaCand D H b k a cert.envDelta) &&
+  checkIntervalsCover cert.qCut 1 cert.intervals &&
+  cert.intervals.all (checkIntervalAt D bits v H b k a N cert.envExc cert.envDelta
+    cert.excTabs cert.nearTabs cert.p1Tabs cert.deltaCands)
+
+/-- The check at `D - 1` bits is `checkUnifiedCert`. -/
+theorem checkUnifiedCertAt_pred (D v H b k a N : ℕ) (cert : UnifiedCert) :
+    checkUnifiedCertAt D (D - 1) v H b k a N cert = checkUnifiedCert D v H b k a N cert := rfl
+
 theorem list_all_append {α : Type*} {p : α → Bool} {l₁ l₂ : List α}
     (h₁ : l₁.all p = true) (h₂ : l₂.all p = true) : (l₁ ++ l₂).all p = true := by
   simp [List.all_append, h₁, h₂]
@@ -601,5 +630,19 @@ theorem checkUnifiedCert_of_parts {D v H b k a N : ℕ} {cert : UnifiedCert}
       cert.excTabs cert.nearTabs cert.p1Tabs cert.deltaCands) = true) :
     checkUnifiedCert D v H b k a N cert = true := by
   simp [checkUnifiedCert, hH, hk, hq, hEnvE, hEnvD, hExc, hNear, hP1, hDC, hCov, hIvs]
+
+theorem checkUnifiedCertAt_of_parts {D bits v H b k a N : ℕ} {cert : UnifiedCert}
+    (hH : H ≤ D) (hk : 4 ≤ k) (hq : 1 ≤ cert.qCut)
+    (hEnvE : checkPoisEnv D H b k a N cert.envExc = true)
+    (hEnvD : checkPoisEnv D H b k a N cert.envDelta = true)
+    (hExc : cert.excTabs.all (checkHingeTable D H b k a 0 cert.envExc) = true)
+    (hNear : cert.nearTabs.all (checkHingeTable D H b k a 1 cert.envExc) = true)
+    (hP1 : cert.p1Tabs.all (checkHingeTable D H b k a 0 cert.envExc) = true)
+    (hDC : cert.deltaCands.all (checkDeltaCand D H b k a cert.envDelta) = true)
+    (hCov : checkIntervalsCover cert.qCut 1 cert.intervals = true)
+    (hIvs : cert.intervals.all (checkIntervalAt D bits v H b k a N cert.envExc cert.envDelta
+      cert.excTabs cert.nearTabs cert.p1Tabs cert.deltaCands) = true) :
+    checkUnifiedCertAt D bits v H b k a N cert = true := by
+  simp [checkUnifiedCertAt, hH, hk, hq, hEnvE, hEnvD, hExc, hNear, hP1, hDC, hCov, hIvs]
 
 end leanSphincs.Security.Unified

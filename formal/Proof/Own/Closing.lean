@@ -16,7 +16,10 @@ Bellman route (`UnifiedCert`, `Checkers/Unified.lean`):
   (used for `r = 28`, 6,930,000 signatures);
 - `det_bitsUnified`: a unified certificate covering `1 ≤ x ≤ cert.qCut` paired with a chain of covers
   checked with cushion 1 for `cert.qCut + 1 ≤ x < 2^(D - 1)` (used for `r = 20`, 89,600 signatures, with one
-  heavy cover). -/
+  heavy cover).
+
+Below `D - 1` bits, `det_bitsUnifiedAt` takes a certificate checked at `bits` bits (`checkUnifiedCertAt`) that
+covers `1 ≤ x < 2^bits`: above it the bound `(q + verifierHashCalls + 2) / 2^bits` is at least 1. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -52,6 +55,29 @@ theorem own_absorb (x m s : ℕ) (hm : m ≤ 2 ^ 70) (hs : x + 2 ≤ s) :
     calc (2 : ℝ) * ((m : ℝ) / 2 ^ 256) ≤ 2 * (2 ^ 70 / 2 ^ 256) := by gcongr
       _ ≤ 1 / 2 ^ (160 - 1) := by norm_num
   have h3 : ((x + 1 : ℕ) : ℝ) / 2 ^ (160 - 1) + 1 / 2 ^ (160 - 1) ≤ (s : ℝ) / 2 ^ (160 - 1) := by
+    rw [← add_div]
+    gcongr
+  linarith
+
+/-- A bound `(x + 1) / 2^bits` plus the guesses of the seed among at most `2^70` other hash calls is at most
+`(x + 2) / 2^bits`, for `bits ≤ 185`. -/
+theorem own_absorb_bits (bits x m s : ℕ) (hbits : bits ≤ 185) (hm : m ≤ 2 ^ 70) (hs : x + 2 ≤ s) :
+    ((x + 1 : ℕ) : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) + 2 * ((m : ℝ≥0∞) / 2 ^ 256) ≤
+      (s : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) := by
+  have hm256 : (m : ℝ≥0∞) / 2 ^ 256 = ENNReal.ofReal ((m : ℝ) / 2 ^ 256) := by
+    rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat,
+      ENNReal.ofReal_natCast]
+  have h2 : (2 : ℝ≥0∞) = ENNReal.ofReal 2 := by rw [ENNReal.ofReal_ofNat]
+  rw [budget_div_ofReal, budget_div_ofReal, hm256, h2, ← ENNReal.ofReal_mul (by norm_num),
+    ← ENNReal.ofReal_add (by positivity) (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have hmR : (m : ℝ) ≤ 2 ^ 70 := by exact_mod_cast hm
+  have hsR : ((x + 1 : ℕ) : ℝ) + 1 ≤ s := by exact_mod_cast hs
+  have h1 : (2 : ℝ) * ((m : ℝ) / 2 ^ 256) ≤ 1 / 2 ^ bits := by
+    calc (2 : ℝ) * ((m : ℝ) / 2 ^ 256) ≤ 2 * (2 ^ 70 / 2 ^ 256) := by gcongr
+      _ = 1 / 2 ^ 185 := by norm_num
+      _ ≤ 1 / 2 ^ bits := one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ one_le_two hbits)
+  have h3 : ((x + 1 : ℕ) : ℝ) / 2 ^ bits + 1 / 2 ^ bits ≤ (s : ℝ) / 2 ^ bits := by
     rw [← add_div]
     gcongr
   linarith
@@ -116,6 +142,38 @@ theorem det_bitsUnifiedFull (hb0 : 0 < keptHeight topLayer) (D v H b k a N : ℕ
       cert hsmall (q + 2 ^ 70) hQ q (q + verifierHashCalls) (by omega) (by omega) adversary hbound hown le_rfl
   refine le_trans hkey (le_trans (own_absorb (q + verifierHashCalls) _ (q + (verifierHashCalls + 2))
     (by omega) (by omega)) (le_of_eq ?_))
+  push_cast
+  rfl
+
+/-- `bits < D` bits at the adversary's own count, with the slack `verifierHashCalls + 2`, from a unified
+certificate checked at `bits` bits (`checkUnifiedCertAt`) that covers `1 ≤ x ≤ cert.qCut` with
+`2^bits ≤ cert.qCut + 2`: above it the bound is at least 1. -/
+theorem det_bitsUnifiedAt (hb0 : 0 < keptHeight topLayer) (D bits v H b k a N : ℕ)
+    (hD : digestBits = D) (hbits : bits < D) (hv : numChains ≤ v) (hvS : v + 1 < 2 ^ D)
+    (hnb : EncodingCode.neighborBound + 1 = 1561)
+    (hH : totalHeight = H) (hb : subtreeHeight = b) (hk : forsTrees = k) (ha : forsHeight = a)
+    (hN : signatureLimit = N) (hV1 : 1 ≤ verifierHashCalls)
+    (cert : Unified.UnifiedCert) (hsmall : Unified.checkUnifiedCertAt D bits v H b k a N cert = true)
+    (hqCut : 2 ^ bits ≤ cert.qCut + 2) :
+    Game.HasSecurityBits bits (verifierHashCalls + 2) := by
+  subst hD
+  have hbits185 : bits ≤ 185 := by have := digestBits_eq; omega
+  intro q adversary hown hbound
+  by_cases hbig : 2 ^ bits ≤ q + (verifierHashCalls + 2)
+  · refine le_trans (prEvent_le_one _) ?_
+    rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (ENNReal.natCast_ne_top _)), one_mul]
+    exact_mod_cast hbig
+  have hq : q + (verifierHashCalls + 2) < 2 ^ bits := Nat.lt_of_not_le hbig
+  have hQ : q + 2 ^ 70 < 2 ^ 256 := by
+    have h1 : 2 ^ bits ≤ 2 ^ 185 := Nat.pow_le_pow_right (by norm_num) hbits185
+    omega
+  have hkey : Game.forgeAdvantage adversary ≤
+      ((q + verifierHashCalls + 1 : ℕ) : ℝ≥0∞) / ((2 ^ bits : ℕ) : ℝ≥0∞) +
+        2 * (((q + 2 ^ 70 - (q + verifierHashCalls + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256) :=
+    Unified.det_small_caseUnifiedAt hb0 digestBits bits v H b k a N rfl hbits hv hvS hnb hH hb hk ha hN
+      cert hsmall (q + 2 ^ 70) hQ q (q + verifierHashCalls) (by omega) (by omega) adversary hbound hown le_rfl
+  refine le_trans hkey (le_trans (own_absorb_bits bits (q + verifierHashCalls) _ (q + (verifierHashCalls + 2))
+    hbits185 (by omega) (by omega)) (le_of_eq ?_))
   push_cast
   rfl
 
