@@ -23,9 +23,9 @@ The scope covers:
 The audit aims to answer, with evidence, the following questions.
 
 1. Is the signature scheme (its syntax, functionality, properties and limitations) a good fit for
-   the intended use, transaction signing on Ethereum? This includes the stateless signature limits
-   (89,600 signatures for standard users and 6,930,000 for automated users), which the
-   application must enforce.
+   the intended use, transaction signing on Ethereum? The application must enforce a per-key limit
+   of 89,600 signing requests for standard users and 6,930,000 for automated users. Repeated requests
+   and requests that return no signature count toward the limit.
 2. Is the security game in Lean a correct instantiation of strong unforgeability under chosen-message
    attacks (SUF-CMA)?
 3.  Is the random permutation model (RPM) used in the Lean proofs sound, and is it a common model for the protocols employing sponge-based hash functions?
@@ -34,7 +34,7 @@ The audit aims to answer, with evidence, the following questions.
 5. Does the proven security level provide an adequate security margin if the security properties of
    Keccak-f[1600] degrade because of improved attacks?
 6. Do the Lean statements prove the claim: SUF-CMA with forgery probability at most q / 2^159 for
-   the stated signature limits? Is the counting mode `{direct, verifier}` (q counts the adversary's
+   the stated signing request limits? Is the counting mode `{direct, verifier}` (q counts the adversary's
    calls of the permutation and its inverse, and the calls of the final verification; key
    generation and the signer are not charged) an appropriate measure of the adversary's work?
 7. Does the Lean proof assume anything about the security of the underlying components beyond the

@@ -27,7 +27,7 @@ fixed top-tree leaves (0x3ffff, 0x2a555, 0x15aaa, 0x20000) using single-leaf key
 exercised as both 0 and 1. Each valid call is also made in the other encodings that the ABI decoder takes, and is
 accepted: the signature 32 bytes further on (the offset word 0xc0), a padding byte set, a byte after the padding.
 
-The gas of the verifier is that of a call to it from a contract, the account warm (a cold account adds 2,500):
+The verifier's gas is measured on Cancun for a warm call from a contract (a cold account adds 2,500):
 a call whose three digit sums are T has constant cost plus a per-digit branch cost in `chain()`, so `--measure` runs
 it on GAS_SAMPLE signatures, fits the exact per-digit costs (verifying zero residual on every sample), and maximizes
 over all valid WOTS+C digit vectors summing to T to obtain the exact worst-case upper bound (gas.json). Any other
@@ -341,7 +341,7 @@ contract LeanSphincs {{
             mstore(0x00, calldataload(p))
             mstore({N:#x}, P)
             mstore({2 * N:#x}, root)
-            mstore({3 * N:#x}, {int.from_bytes(sphincs.FRAME.ljust(32, b"\x00"), "big"):#x})
+            mstore({3 * N:#x}, {int.from_bytes(sphincs.FRAME.ljust(32, bytes(1)), "big"):#x})
             mstore({3 * N + len(sphincs.FRAME):#x}, m0)
             mstore({3 * N + len(sphincs.FRAME) + 32:#x}, m1)
             let d0 := keccak256(0, {3 * N + len(sphincs.FRAME) + sphincs.MSG_LEN:#x})

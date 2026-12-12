@@ -30,7 +30,7 @@ theorem fixedCostsAutomatedUsers : CostsAtMost (Spec.scheme .automated) 160_956_
   Spec.costsAtMost .automated
 
 /-- The standard profile: for a message an adversary chooses after at most `q` calls of `π` and
-`π⁻¹` and at most 89,600 signatures, the signer returns a signature within 353,936 calls of `π`,
+`π⁻¹` and at most 89,600 signing requests, the signer returns a signature within 353,936 calls of `π`,
 except with probability `(q + 1) · 2^-160`. -/
 theorem signingCostStandardUsers :
     SignsWithin (Spec.scheme .standard) (maxSignings := 89_600) (calls := 353_936)
@@ -38,7 +38,7 @@ theorem signingCostStandardUsers :
   Signing.specScheme_signsWithin_standard
 
 /-- The automated profile: for a message an adversary chooses after at most `q` calls of `π` and
-`π⁻¹` and at most 6,930,000 signatures, the signer returns a signature within 362,628 calls of `π`,
+`π⁻¹` and at most 6,930,000 signing requests, the signer returns a signature within 362,628 calls of `π`,
 except with probability `(q + 1) · 2^-160`. -/
 theorem signingCostAutomatedUsers :
     SignsWithin (Spec.scheme .automated) (maxSignings := 6_930_000) (calls := 362_628)

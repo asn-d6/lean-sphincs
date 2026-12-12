@@ -14,7 +14,7 @@ verification of its forgery), when the largest covered fraction among the `N` us
 It grows in each argument (`forgeryBound_mono`).
 
 The constant `6 / 2^160` is paid per hash call even for one user, so the bound per hash call is at
-least `6 / 2^160 ≈ 2^-141.4`, whatever `c` is.
+least `6 / 2^160 ≈ 2^-157.4`, whatever `c` is.
 -/
 
 open scoped ENNReal

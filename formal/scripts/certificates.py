@@ -974,10 +974,7 @@ def build_cert_for(b: int, N: int, qCut: int, d_exc: float = 2.6, d_del: float =
     if verbose:
         print(f"[b={b} N={N}] {len(excTabs)} excTabs, {len(nearTabs)} nearTabs, {len(p1Tabs)} p1Tabs in {time.time()-t0:.1f}s", flush=True)
 
-    # Precompute interval endpoints covering [1, qCut] contiguously!
-    # Find largest xSmall where pure RouteOnlyA passes on [1, xSmall] (usually xSmall=30..80 with bStar=2!)
-    # Then ONE single Bellman interval [xSmall+1, 2^120] (avoids expLow 64-bit underflow!),
-    # then geometric grid from 2^120 + 1 up to qCut!
+    # Find the largest tested x_small where RouteOnlyA passes on [1, x_small].
     x_small = 1
     for xs in [2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128]:
         uLo_s = Fraction(1, S_INT); uHi_s = Fraction(xs, S_INT)
@@ -990,8 +987,9 @@ def build_cert_for(b: int, N: int, qCut: int, d_exc: float = 2.6, d_del: float =
             x_small = xs
         else:
             break
+    # Use fixed endpoints before switching to geometric spacing up to qCut.
     grid_pts = [x_small, 1 << 136, 1 << 142, 1 << 145, 1 << 147]
-    x_cur = 1 << 147
+    x_cur = grid_pts[-1]
     while x_cur < qCut:
         u_cur = x_cur / S_FLT
         if u_cur < 2 ** -10:

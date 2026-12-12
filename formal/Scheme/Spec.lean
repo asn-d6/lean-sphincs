@@ -56,7 +56,7 @@ def Profile.b : Profile → ℕ
   | .standard => 10
   | .automated => 18
 
-/-- The signatures a key may make. -/
+/-- Signing requests per key, including repeats and requests that return no signature. -/
 def Profile.limit : Profile → ℕ
   | .standard => 89_600
   | .automated => 6_930_000

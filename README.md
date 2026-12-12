@@ -15,12 +15,16 @@ A stateless hash-based signature scheme for Ethereum, with a Lean 4 proof of its
 | Signature        | 6,732 B                                                                |
 | Keys             | 40 B public key, 32 B secret seed                                      |
 | Message          | 40 B                                                                   |
-| EVM execution    | ≤ 91,074 gas, any input (warm call; +2,500 cold; 898 Keccak-256 calls) |
+| EVM execution    | ≤ 91,074 gas on Cancun (warm call, any input; 898 Keccak-256 calls)    |
 | EVM calldata     | 459,672 gas floor (after Glamsterdam; absorbs execution)               |
 
 A signing limit counts every signing request for the key of the forgery, including repeated requests and
 requests that return no signature ([formal/SECURITYMODEL.md](formal/SECURITYMODEL.md)). The reference signer and
 verifier do not enforce the limits.
+
+A cold call from another contract adds 2,500 gas on Cancun. On Glamsterdam,
+[EIP-8038](https://eips.ethereum.org/EIPS/eip-8038#parameters) raises that surcharge to 2,900 gas
+(3,000 cold versus 100 warm).
 
 ## Start here
 

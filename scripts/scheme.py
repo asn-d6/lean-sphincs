@@ -43,7 +43,7 @@ PROFILES = [
     dict(name="standard users", kept=STANDARD),
     dict(name="automated users", kept=AUTOMATED),
 ]
-# The signature limits proved in Lean at 159 bits, by profile (formal/Statements/Security.lean: the theorems
+# The signing request limits proved in Lean at 159 bits, by profile (formal/Statements/Security.lean: the theorems
 # unforgeabilityStandardUsers and unforgeabilityAutomatedUsers); formal/StatementsCheck.lean, which scripts/check.py writes, states them to Lean.
 LIMITS = {STANDARD: 89_600, AUTOMATED: 6_930_000}
 
@@ -162,8 +162,7 @@ CALLDATA = CALLDATA_HEAD + -(-SIZE // 32) * 32
 
 
 def execution_gas():
-    """The exact worst-case gas of one verification, over every input, called from a contract with the account
-    warm (add 2,500 for a cold call): computed by `evm/gen.py --measure` (evm/gas.json)."""
+    """Worst-case gas of a warm call from a contract on Cancun, computed by `evm/gen.py --measure` (evm/gas.json)."""
     return json.load(open(os.path.join(HERE, "..", "evm", "gas.json")))["execution_gas"]
 
 
@@ -175,7 +174,7 @@ def main():
           f"FORS {FORS_TREES}x{FORS_HEIGHT}, WOTS+C {CHAINS} chains of length {CHAIN_LENGTH}, T = {TARGET_SUM} "
           f"({TRIES:,.0f} counters expected)")
     print(f"signature {SIZE:,} bytes; verification {VERIFY} Keccak-f permutations in {VERIFY_CALLS} hash calls")
-    print(f"EVM: calldata {CALLDATA:,} bytes, execution at most {execution_gas():,} gas for any input (warm call; add 2,500 for a cold one)")
+    print(f"EVM: calldata {CALLDATA:,} bytes, execution at most {execution_gas():,} gas for any input on Cancun (warm call; add 2,500 for a cold one)")
     for p in PROFILES:
         b = p["kept"]
         print(f"{p['name']}, 2^{b} top leaves: {LIMITS[b]:,} signing requests per key at {BITS} bits (proved in Lean); "
