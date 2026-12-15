@@ -1,6 +1,7 @@
 module
 
 public import Proof.Quantum.Results.Pack
+import Proof.Quantum.Games.Direct
 
 /-!
 # Counted runs of the multi-user parallel permutation game
@@ -15,6 +16,7 @@ and records the length of the log as the total number of signing attempts.
 namespace leanSphincs.QuantumGame.ModelBridge
 
 open _root_.Quantum IPFunctor MeasureTheory
+open scoped Model.Quantum
 
 variable {n P : ℕ}
 
@@ -43,7 +45,7 @@ private theorem countLawOf_changeDecEq {d d' : DecidableEq (Fin P → Model.Quan
 
 /-- Keep each local operation, workspace decomposition and continuation unchanged. -/
 def translateProgram {B : QReg} {α : Type} :
-    {A : QReg} → QComp (Model.Quantum.gameSpec P (Fin n × Req) Resp) A B α →
+    {A : QReg} → QComp (Model.Quantum.QuantumPermutationOracles P + Model.Quantum.SigningOracle n Req Spec.Bytes) A B α →
       QComp (Multi.taggedSpec n (layerPorts (modelDecEq P))) A B α
   | _, .pure x => .pure x
   | _, .liftBind (.prim op) k => .liftBind (.prim op) fun b ↦ translateProgram (k b)
@@ -62,76 +64,97 @@ private noncomputable def modelRuntime (P : ℕ) (w : Multi.PermWorld n) (h : Mu
   Multi.runtimeOf (unitaryOracle (R := layerPorts (modelDecEq P))
     (fun _ ↦ Model.Quantum.permutationOracle P w.1)) (fun u ↦ (h u).sign)
 
-private theorem run_translateProgram (w : Multi.PermWorld n) (h : Multi.Honest n)
-    {A B : QReg} {α : Type} (x : QComp (Model.Quantum.gameSpec P (Fin n × Req) Resp) A B α) :
-    (Model.Quantum.gameOracles P w.1 (fun m : Fin n × Req ↦ (h m.1).sign m.2)).run₂
-        .instruments x =
-      (modelRuntime P w h).run₂ .instruments (translateProgram x) := by
-  induction x using QuantumComp₂.inductionOn with
-  | pure A a => rfl
-  | primBind A B op k ih =>
-    change _ = (modelRuntime P w h).run₂ .instruments
-      (QuantumComp₂.primBind op fun b ↦ translateProgram (k b))
-    rw [QuantumRuntime.run₂_primBind, QuantumRuntime.run₂_primBind]
-    exact congrArg (DSubInstrument.bind _) (funext ih)
-  | queryBind A B i E e k ih =>
-    cases i with
-    | inl _ =>
-      change _ = (modelRuntime P w h).run₂ .instruments
-        (QuantumComp₂.queryBind (.direct (fun _ ↦ ())) E e fun b ↦ translateProgram (k b))
-      erw [QuantumRuntime.run₂_queryBind, QuantumRuntime.run₂_queryBind]
-      exact congrArg (DSubInstrument.bind _) (funext ih)
-    | inr m =>
-      change _ = (modelRuntime P w h).run₂ .instruments
-        (QuantumComp₂.queryBind (.sign m.1 m.2) E e fun b ↦ translateProgram (k b))
-      erw [QuantumRuntime.run₂_queryBind, QuantumRuntime.run₂_queryBind]
-      exact congrArg (DSubInstrument.bind _) (funext ih)
+private abbrev Program (n P : ℕ) (A : QReg) :=
+  QComp (Model.Quantum.QuantumPermutationOracles P + Model.Quantum.SigningOracle n Req Spec.Bytes)
+    A UnitRegister (Multi.Forgery n)
 
-/-- The signing charge starts at the length of the prefix: every request appends one
-entry, even when its answer is `none`. -/
-private theorem translate_record {A : QReg}
-    (x : QComp (Model.Quantum.gameSpec P (Fin n × Req) Resp) A UnitRegister (Multi.Forgery n))
-    (log : RawLog n) (calls : ℕ) :
-    (translateProgram (Model.Quantum.runWithCounts.record P x log calls)).map pack =
-      countFrom (Multi.charge Multi.direct) (Multi.charge Multi.signing) countLeaf
-        (Multi.logSigns (fun _ l t ↦ ⟨l.1, (l.2, t)⟩) (translateProgram x)
-          (log.map fun e ↦ (e.1.1, e.1.2, e.2))) (calls, log.length) := by
+private def record {A : QReg} (x : Program n P A) (log : RawLog n) (calls : ℕ) :
+    QComp (Multi.taggedSpec n (layerPorts (modelDecEq P))) A UnitRegister (Multi.GameResult n) :=
+  countFrom (Multi.charge Multi.direct) (Multi.charge Multi.signing) countLeaf
+    (Multi.logSigns (fun _ l t ↦ ⟨l.1, (l.2, t)⟩) (translateProgram x)
+      (log.map fun e ↦ (e.1.1, e.1.2, e.2))) (calls, log.length)
+
+private theorem bind_reply {A E : QReg} {α : Type} (e : A ≃ U × E) (answer : Resp)
+    (k : Resp → SubInstrument ((U × E) × Unit) (Unit × Unit) α) :
+    ((reply e answer).frame Unit).bind k =
+      ((SubInstrument.relabel e).frame Unit).bind (fun _ ↦ k answer) := by
+  rw [reply, SubInstrument.frame_bind, SubInstrument.bind_assoc,
+    SubInstrument.frame_pure, SubInstrument.pure_bind]
+
+variable (p : Spec.Profile) (w : Multi.PermWorld n) (h : Multi.Honest n)
+  (sk : Fin n → Spec.SecretKey)
+  (hs : ∀ (A : QReg) (u : Fin n) (m : Req),
+    (Model.Quantum.permutationRuntime P w.1).run₂ .instruments
+      (Model.Quantum.runClassical (B := A) ((Spec.scheme p).sign (sk u) m)) =
+        SubInstrument.pure ((h u).sign m))
+
+include hs in
+/-- The public game computes the signer on the held register, then restores the caller's
+layout. Together these implement exactly one signing port, even on an entangled input. -/
+private theorem translate_record {A : QReg} (x : Program n P A) (log : RawLog n) (calls : ℕ) :
+    (Model.Quantum.permutationRuntime P w.1).run₂ .instruments
+        ((Model.Quantum.runAdversary.go (Spec.scheme p) sk x log calls).map pack) =
+      (modelRuntime P w h).run₂ .instruments (record x log calls) := by
   induction x using IFreeM.inductionOn generalizing log calls with
   | pure _ l =>
     rcases l with ⟨rfl, f⟩
     rfl
-  | liftBind _ c k ih =>
-    rcases c with op | ⟨_ | m, E, e⟩
-    · exact congrArg (IFreeM.liftBind _) (funext fun b ↦ ih b log calls)
-    · exact congrArg (IFreeM.liftBind _) (funext fun b ↦ ih b log (calls + 1))
-    · refine congrArg (IFreeM.liftBind _) (funext fun b ↦ ?_)
-      refine (ih b (log ++ [(m, b.down)]) calls).trans ?_
-      rw [List.map_append, List.length_append, List.length_singleton]
+  | liftBind A c k ih =>
+    let R := Model.Quantum.permutationRuntime P w.1
+    let T := modelRuntime P w h
+    let next (b : _) (l : RawLog n) (d : ℕ) :=
+      (Model.Quantum.runAdversary.go (Spec.scheme p) sk (k b) l d).map pack
+    rcases c with op | ⟨i | m, E, e⟩
+    · refine (R.run₂_primBind .instruments op (fun b ↦ next ⟨b⟩ log calls)).trans ?_
+      refine Eq.trans ?_ (T.run₂_primBind .instruments op (fun b ↦ record (k ⟨b⟩) log calls)).symm
+      exact congrArg (DSubInstrument.bind _) (funext fun b ↦ ih ⟨b⟩ log calls)
+    · refine (R.run₂_queryBind .instruments (.inl i) E e
+        (fun b ↦ next ⟨b⟩ log (calls + 1))).trans ?_
+      refine Eq.trans ?_ (T.run₂_queryBind .instruments (.direct (fun _ ↦ ())) E e
+        (fun b ↦ record (k ⟨b⟩) log (calls + 1))).symm
+      exact congrArg (DSubInstrument.bind _) (funext fun b ↦ ih ⟨b⟩ log (calls + 1))
+    · let answer := (h m.1).sign m.2
+      have step : T.queryStep (.sign m.1 m.2) E e = (reply e answer).frame Unit :=
+        sign_step (unitaryOracle (R := layerPorts (modelDecEq P))
+          (fun _ ↦ Model.Quantum.permutationOracle P w.1)) (h m.1).sign m.2 E e
+      rw [Model.Quantum.runAdversary.go.eq_4, QuantumComp₂.map_eq_bind_pure,
+        QuantumComp₂.bind_assoc, QuantumRuntime.run₂_bind, hs, SubInstrument.pure_bind,
+        QuantumComp₂.bind_assoc, QuantumRuntime.run₂_act_bind]
+      change _ = T.run₂ .instruments (QuantumComp₂.queryBind (.sign m.1 m.2) E e fun b ↦
+        countFrom (Multi.charge Multi.direct) (Multi.charge Multi.signing) countLeaf
+          (Multi.logSigns (fun _ l t ↦ ⟨l.1, (l.2, t)⟩) (translateProgram (k ⟨b⟩))
+            ((log.map fun t ↦ (t.1.1, t.1.2, t.2)) ++ [(m.1, m.2, b)]))
+          (calls, log.length + 1))
+      erw [T.run₂_queryBind .instruments (.sign m.1 m.2) E e, step, bind_reply]
+      refine congrArg (DSubInstrument.bind _) (funext fun _ ↦ ?_)
+      have tail := ih ⟨answer⟩ (log ++ [(m, answer)]) calls
+      rw [QuantumComp₂.map_eq_bind_pure] at tail
+      refine tail.trans ?_
+      simp only [record, List.map_append, List.length_append, List.length_singleton]
       rfl
 
-private theorem run_map_eq (w : Multi.PermWorld n) (h : Multi.Honest n)
-    (a : Model.Quantum.Adversary n P PK Req Spec.Bytes) :
-    @Measure.map _ _ ⊤ ⊤ pack (Model.Quantum.runWithCounts P w.1
-      (fun m : Fin n × Req ↦ (h m.1).sign m.2) (a (fun u ↦ (h u).pk))) =
-      Multi.countLawOf (Multi.choicePermutations P w) h (translate a) := by
+include hs in
+/-- The joint laws agree on every event at each fixed permutation and vector of keys. -/
+theorem run_eq (a : Model.Quantum.Adversary n P PK Req Spec.Bytes)
+    (E : Set (Multi.GameResult n)) :
+    letI : MeasurableSpace (Run n) := ⊤
+    (Model.Quantum.permutationRuntime P w.1).evalDist₂ .instruments
+        (Model.Quantum.runAdversary (Spec.scheme p) sk (a (fun u ↦ (h u).pk)))
+        (SubState.basis ()) (pack ⁻¹' E) =
+      Multi.countLawOf (Multi.choicePermutations P w) h (translate a) E := by
   let : MeasurableSpace (Run n) := ⊤
   let : MeasurableSpace (Multi.GameResult n) := ⊤
-  refine Eq.trans ?_ (countLawOf_changeDecEq (Subsingleton.elim (modelDecEq P) (parallelDecEq P))
-    w h (fun pk ↦ translateProgram (a pk)))
+  refine Eq.trans ?_ (congrArg (fun μ : Measure (Multi.GameResult n) ↦ μ E)
+    (countLawOf_changeDecEq (Subsingleton.elim (modelDecEq P) (parallelDecEq P))
+      w h (fun pk ↦ translateProgram (a pk))))
   let x := a (fun u ↦ (h u).pk)
-  change ((QuantumRuntime.run₂ _ _ (Model.Quantum.runWithCounts.record P x [] 0)).outcomeMeasure
-    ((SubState.basis ()).prod (SubState.basis ()))).map pack = _
-  erw [run_translateProgram w h, ← SubInstrument.outcomeMeasure_map_eq_map measurable_from_top,
-    ← QuantumRuntime.run₂_map, translate_record]
-  rfl
-
-/-- The joint laws agree on every event at each fixed world and vector of honest keys. -/
-theorem run_eq (w : Multi.PermWorld n) (h : Multi.Honest n)
-    (a : Model.Quantum.Adversary n P PK Req Spec.Bytes) (E : Set (Multi.GameResult n)) :
-    Model.Quantum.runWithCounts P w.1 (fun m : Fin n × Req ↦ (h m.1).sign m.2)
-        (a (fun u ↦ (h u).pk)) (pack ⁻¹' E) =
-      Multi.countLawOf (Multi.choicePermutations P w) h (translate a) E := by
-  let : MeasurableSpace (Multi.GameResult n) := ⊤
-  rw [← run_map_eq, Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
+  have eq := translate_record p w h sk hs x [] 0
+  rw [QuantumRuntime.run₂_map] at eq
+  have laws := congrArg (fun z : SubInstrument (Unit × Unit) (Unit × Unit) (Multi.GameResult n) ↦
+    z.outcomeMeasure ((SubState.basis ()).prod (SubState.basis ())) E) eq
+  dsimp only at laws
+  erw [SubInstrument.outcomeMeasure_map_eq_map (f := pack) measurable_from_top,
+    Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top] at laws
+  exact laws
 
 end leanSphincs.QuantumGame.ModelBridge

@@ -3,6 +3,8 @@ module
 public import Proof.Quantum.Results.Translate
 public import Proof.Quantum.Results.Transcript
 public import Proof.Qrpm.Multi.One
+import Proof.Quantum.Results.HonestCalls
+import Proof.Quantum.Results.SeedVector
 
 /-!
 # From the scheme's forgery game to the coherent permutation estimates
@@ -16,39 +18,36 @@ preserves the exact mass, without a loss in width, rounds or signing requests.
 
 namespace leanSphincs.QuantumGame.ModelBridge
 
-open MeasureTheory OracleComp OracleSpec
+open MeasureTheory _root_.Quantum
 open scoped ENNReal
 
 variable {n P : ℕ}
 
-/-- The accepting preimages coincide before averaging, also on subnormalized runs. -/
-theorem fixed_win (p : Spec.Profile) (w : Multi.PermWorld n) (s : ℕ) (cap : Option ℕ) (q : ℕ)
-    (a : Model.Quantum.Adversary n P PK Req Spec.Bytes) :
-    Model.Quantum.forgeryGame (Spec.scheme p) P w.1 w.2 a
-        {r | r.won = true ∧ r.directCalls ≤ q ∧ (∀ u, r.signCalls u ≤ s) ∧
-          ∀ limit, cap = some limit → ∑ u, r.signCalls u ≤ limit} =
-      Multi.winWithin (Multi.choicePermutations P w) (Multi.permHonest p w)
-        q (total n s cap) s (translate a) := by
-  let : MeasurableSpace (Model.Quantum.GameResult n) := ⊤
-  let h := Multi.permHonest p w
-  let sign := fun m : Fin n × Req ↦ (h m.1).sign m.2
-  let runs := Model.Quantum.runWithCounts P w.1 sign (a (fun u ↦ (h u).pk))
-  refine Eq.trans ?_ (run_eq w h a {z | Multi.winsWithin h q (total n s cap) s z})
-  dsimp only [Model.Quantum.forgeryGame]
-  rw [Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
-  apply congrArg runs
-  ext r
-  refine Iff.trans ?_ (test_iff h s cap q r)
-  simp only [Set.mem_preimage, Set.mem_ofPred_eq, judge, Bool.and_eq_true, decide_eq_true_iff]
-  exact Iff.rfl
+private def accepts (s : ℕ) (cap : Option ℕ) (q : ℕ) : Set (Model.Quantum.GameResult n) :=
+  {r | r.won = true ∧ r.directCalls ≤ q ∧ (∀ u, r.signCalls u ≤ s) ∧
+    ∀ limit, cap = some limit → ∑ u, r.signCalls u ≤ limit}
 
-/-- Independent uniform seed draws give the uniform vector law, including repeated seeds. -/
-theorem seeds_mass (p : Spec.Profile) (z : Fin n → Seed) :
-    (∏ u, Pr{let sampled ← (Spec.scheme p).sampleSeed}[sampled = z u]) =
-      (Fintype.card (Fin n → Seed) : ℝ≥0∞)⁻¹ := by
-  change (∏ u, Pr{let sampled ← $ᵗ Seed}[sampled = z u]) = _
-  simp only [SampleableType.prEvent_uniformSample_eq_singleton, Finset.prod_const,
-    Finset.card_univ, Fintype.card_fun, Nat.cast_pow, ENNReal.inv_pow]
+/-- Relabelling recorded runs by the verification test preserves the accepting event. -/
+private theorem fixed_win (p : Spec.Profile) (w : Multi.PermWorld n) (s : ℕ) (cap : Option ℕ)
+    (q : ℕ) (a : Model.Quantum.Adversary n P PK Req Spec.Bytes) :
+    letI : MeasurableSpace (Model.Quantum.GameResult n) := ⊤
+    let h := Multi.permHonest p w
+    let sk := fun u ↦ (deterministic w.1 ((Spec.scheme p).generateKeys (w.2 u))).2
+    let x := Model.Quantum.runAdversary (Spec.scheme p) sk (a (fun u ↦ (h u).pk))
+    (Model.Quantum.permutationRuntime P w.1).evalDist₂ .instruments
+        (x.map (judge h)) (SubState.basis ()) (accepts s cap q) =
+      Multi.winWithin (Multi.choicePermutations P w) h q (total n s cap) s (translate a) := by
+  let : MeasurableSpace (Model.Quantum.GameResult n) := ⊤
+  let : MeasurableSpace (Run n) := ⊤
+  intro h sk x
+  refine Eq.trans ?_ (run_eq p w h sk (fun A u m ↦ run_sign P w.1 p (sk u) m (B := A)) a
+    {z | Multi.winsWithin h q (total n s cap) s z})
+  have tests : judge h ⁻¹' accepts s cap q = pack ⁻¹' {z | Multi.winsWithin h q (total n s cap) s z} :=
+    Set.ext (test_iff h s cap q)
+  rw [QuantumRuntime.evalDist₂, QuantumRuntime.run₂_map, SubInstrument.outcomeMeasure_map_eq_map
+    (f := judge h) measurable_from_top, Measure.map_apply measurable_from_top
+    MeasurableSpace.measurableSet_top, tests]
+  rfl
 
 /-- A specified cap is unchanged. With no total cap, the per-user tests already imply `n * s`. -/
 theorem advantage_eq (p : Spec.Profile) (s : ℕ) (cap : Option ℕ) (q : ℕ)
@@ -56,13 +55,21 @@ theorem advantage_eq (p : Spec.Profile) (s : ℕ) (cap : Option ℕ) (q : ℕ)
     Model.Quantum.advantage (Spec.scheme p) P s cap q a =
       Multi.rpmChoiceWinWithin p q (total n s cap) s (translate a) := by
   rw [Multi.rpmChoiceWinWithin, Multi.sampledWinWithin_uniform, avg_prod, Model.Quantum.advantage]
-  unfold avg
-  refine congrArg (fun x : ℝ≥0∞ ↦ (Fintype.card (Equiv.Perm Model.KeccakState) : ℝ≥0∞)⁻¹ * x)
-    (Finset.sum_congr rfl fun σ _ ↦ ?_)
-  simp only [tsum_fintype, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun z _ ↦ ?_
-  rw [seeds_mass]
-  exact congrArg (_ * ·) (fixed_win p (σ, z) s cap q a)
+  let : MeasurableSpace (Model.Quantum.GameResult n) := ⊤
+  change avg (fun σ : Equiv.Perm Model.KeccakState ↦
+    (Model.Quantum.permutationRuntime P σ).evalDist₂ .instruments
+      (Model.Quantum.forgeryGame (Spec.scheme p) P a) (SubState.basis ()) (accepts s cap q)) = _
+  refine avg_congr fun σ ↦ ?_
+  rw [Model.Quantum.forgeryGame, QuantumComp₂.bind_eq]
+  rw [seed_vector (n := n) (P := P) σ p
+    (fun z ↦ Model.Quantum.runClassical ((Spec.scheme p).generateKeys z))
+    (fun z ↦ deterministic σ ((Spec.scheme p).generateKeys z))
+    (fun z ↦ run_generate P σ p z)]
+  refine avg_congr fun z ↦ Eq.trans ?_ (fixed_win p (σ, z) s cap q a)
+  simp only [QuantumRuntime.evalDist₂, QuantumComp₂.bind_eq, QuantumRuntime.run₂_bind,
+    run_verify, SubInstrument.pure_bind, QuantumComp₂.pure_eq, QuantumRuntime.run₂_pure,
+    QuantumRuntime.run₂_map, SubInstrument.map_eq_bind_pure]
+  rfl
 
 /-- At one user no signing budget is lost in passing to the single-key estimate. -/
 theorem advantage_one (p : Spec.Profile) (s q : ℕ)

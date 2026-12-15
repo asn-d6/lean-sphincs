@@ -1,6 +1,7 @@
 module
 
 public import Model.SignatureScheme
+public import VCVio.Quantum.Oracle.ClassicalCalls
 public import VCVio.Quantum.Oracle.Model
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Data.ZMod.Defs
@@ -11,20 +12,22 @@ public import Mathlib.Data.ZMod.Defs
 The scheme and the adversary share one uniform permutation `π` of the 1,600-bit Keccak state.
 A forward query maps `(x, y)` to `(x, y XOR π x)`; an inverse query uses `π⁻¹` instead.
 A round acts on all `width` slots at once, even when their inputs coincide or are entangled
-with one another or with the adversary's private workspace.
+with one another or with the adversary's private workspace. Honest scheme algorithms query the
+same permutation classically and draw any needed coins uniformly.
 
 ## External dependencies
 
 Beyond `Model/SignatureScheme.lean`, this module depends on:
-- **VCVio**: `QReg`, `QComp`, `QuantumOracleSpec`, `QuantumRuntime`, `SubInstrument`,
-  `SubState.basis`, `QuantumRuntime.evalDist₂`, `oracleEquiv`, `OracleComp`, `simulateQ`,
-  and `evalWithAnswerFn`.
+- **VCVio**: `QReg`, `QComp`, `QuantumComp₂`, `QuantumOracleSpec`, `QuantumRuntime`,
+  `SubInstrument`, `SubState.basis`, `QuantumRuntime.evalDist₂`, `QComp.act`, `QComp.coinImpl`,
+  `QComp.pi`, `oracleEquiv`, `OracleComp`, and `simulateQ`.
 - **Mathlib**: `MeasureTheory.Measure`, `Equiv.Perm`, `ZMod 2`, and finite-type/equiv combinators.
 -/
 
 @[expose] public section
 
 open _root_.Quantum OracleComp
+open scoped ENNReal
 
 namespace leanSphincs.Model.Quantum
 
@@ -106,12 +109,7 @@ def permutationOracle (width : ℕ) (σ : Equiv.Perm KeccakState) : Equiv.Perm (
   let query := (split.trans (Equiv.sumCongr (oracleEquiv π) (oracleEquiv π.symm))).trans split.symm
   Equiv.piCongrRight fun _ ↦ query
 
-/-- Run an algorithm at `σ`. The seed supplies the randomness; any further coin request gets zero. -/
-def deterministic {α : Type} (σ : Equiv.Perm KeccakState)
-    (algorithm : OracleComp RandomPermutationOracles α) : α :=
-  evalWithAnswerFn (fun _ ↦ 0) (simulateQ (permutationImpl σ) algorithm)
-
-/-! ## The adversary's oracles, transcript and round counter -/
+/-! ## Quantum and classical permutation oracles -/
 
 /-- A register carrying no quantum information. -/
 abbrev UnitRegister := QReg.of Unit
@@ -141,41 +139,56 @@ abbrev classicalOracle (Query Answer : Type) : QuantumOracleSpec.{0, 0} where
       Out := Sum.elim left.Out right.Out
       Result := Sum.elim left.Result right.Result }
 
-/-- A parallel permutation round or a classical oracle request. -/
-abbrev gameSpec (width : ℕ) (Query Answer : Type) :=
-  QuantumPermutationOracles width + classicalOracle Query Answer
+/-- Classical access to `π` and `π⁻¹`, used by the honest scheme algorithms. -/
+abbrev ClassicalPermutationOracle : QuantumOracleSpec.{0, 0} :=
+  classicalOracle (PermutationQuery KeccakState) KeccakState
 
-variable {Query Answer Output : Type}
+/-- The random permutation oracles of a game: `width` parallel coherent slots for the adversary
+together with classical permutation queries for the honest algorithms. -/
+abbrev QuantumRandomPermutationOracles (width : ℕ) : QuantumOracleSpec.{0, 0} :=
+  QuantumPermutationOracles width + ClassicalPermutationOracle
 
-/-- Answer both kinds of request without changing the adversary's private workspace. -/
-noncomputable def gameOracles (width : ℕ) (σ : Equiv.Perm KeccakState) (answer : Query → Answer) :
-    QuantumRuntime (gameSpec width Query Answer) where
+/-- Query the classical permutation port without disturbing the held quantum register `B`. -/
+noncomputable def callClassical {width : ℕ} {B : QReg} (q : PermutationQuery KeccakState) :
+    QComp (QuantumRandomPermutationOracles width) B B KeccakState :=
+  (QuantumComp₂.query (L := LocalSig.instruments) (spec := QuantumRandomPermutationOracles width)
+      (Sum.inr q) B (Equiv.punitProd B).symm).bind fun answer ↦
+    (QComp.act (SubInstrument.relabel (Equiv.punitProd B))).bind fun _ ↦
+      QuantumComp₂.pure answer
+
+/-- Run a classical probabilistic sampler inside a quantum program, leaving `B` untouched. -/
+noncomputable def runProb {spec : QuantumOracleSpec.{0, 0}} {B : QReg} {α : Type}
+    (sampler : ProbComp α) : QComp spec B B α :=
+  simulateQ (QComp.coinImpl spec B) sampler
+
+/-- Run a classical algorithm over `RandomPermutationOracles` inside a quantum program: coins are
+drawn uniformly and permutation calls query the classical permutation port, leaving `B` untouched. -/
+noncomputable def runClassical {width : ℕ} {B : QReg} {α : Type}
+    (algorithm : OracleComp RandomPermutationOracles α) :
+    QComp (QuantumRandomPermutationOracles width) B B α :=
+  simulateQ
+    (QComp.coinImpl (QuantumRandomPermutationOracles width) B +
+      (fun q ↦ callClassical (width := width) (B := B) q))
+    algorithm
+
+/-- Answer both the `width`-slot coherent permutation oracle and the classical permutation oracle
+using the same permutation `σ`, without disturbing the adversary's private workspace. -/
+noncomputable def permutationRuntime (width : ℕ) (σ : Equiv.Perm KeccakState) :
+    QuantumRuntime (QuantumRandomPermutationOracles width) where
   D := UnitRegister
   init := SubState.basis ()
   step
     | .inl _ => (SubInstrument.relabel (permutationOracle width σ)).frame Unit
-    | .inr query => (SubInstrument.pure (answer query) : SubInstrument Unit Unit Answer).frame Unit
+    | .inr (.forward x) => (SubInstrument.pure (σ x) : SubInstrument Unit Unit KeccakState).frame Unit
+    | .inr (.inverse y) => (SubInstrument.pure (σ.symm y) : SubInstrument Unit Unit KeccakState).frame Unit
 
-/-- Run the program from the unit state. Count each permutation round once and record every
-classical oracle query and answer, including repeats and failures. Local quantum operations
-affect neither the round count nor the transcript. -/
-noncomputable def runWithCounts (width : ℕ) (σ : Equiv.Perm KeccakState) (answer : Query → Answer)
-    (program : QuantumComp (gameSpec width Query Answer) Output) :
-    @MeasureTheory.Measure ((Output × List (Query × Answer)) × ℕ) ⊤ :=
-  letI : MeasurableSpace ((Output × List (Query × Answer)) × ℕ) := ⊤
-  (gameOracles width σ answer).evalDist₂ .instruments (record program [] 0) (SubState.basis ())
-where
-  record : {A : QReg} → QComp (gameSpec width Query Answer) A UnitRegister Output →
-      List (Query × Answer) → ℕ → QComp (gameSpec width Query Answer) A UnitRegister
-        ((Output × List (Query × Answer)) × ℕ)
-    | _, .pure out, log, calls => .pure ((out, log), calls)
-    | _, .liftBind (.prim op) next, log, calls =>
-        .liftBind (.prim op) fun resp ↦ record (next resp) log calls
-    | _, .liftBind (.query (.inl port) a b) next, log, calls =>
-        .liftBind (.query (.inl port) a b) fun resp ↦ record (next resp) log (calls + 1)
-    | _, .liftBind (.query (.inr query) a b) next, log, calls =>
-        .liftBind (.query (.inr query) a b) fun resp ↦
-          let entry : Query × Answer := (query, resp.down)
-          record (next resp) (log ++ [entry]) calls
+/-- Evaluate a quantum game over a uniform random permutation `σ` of `KeccakState`, returning
+the probability of the event `E`. -/
+noncomputable def runWithRandomPermutation {α : Type} (width : ℕ)
+    (game : QuantumComp (QuantumRandomPermutationOracles width) α) (E : Set α) : ℝ≥0∞ :=
+  letI : MeasurableSpace α := ⊤
+  (Fintype.card (Equiv.Perm KeccakState) : ℝ≥0∞)⁻¹ *
+    ∑ σ : Equiv.Perm KeccakState,
+      (permutationRuntime width σ).evalDist₂ .instruments game (SubState.basis ()) E
 
 end leanSphincs.Model.Quantum

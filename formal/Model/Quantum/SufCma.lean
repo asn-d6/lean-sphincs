@@ -21,14 +21,13 @@ parallel). Honest key generation, signing, and verification calls are not charge
 ## External dependencies
 
 Beyond `Model/Quantum/RandomPermutationModel.lean`, this module depends on:
-- **VCVio**: `QuantumOracleSpec`, `Pr{...}[...]`.
-- **Mathlib**: `MeasureTheory.Measure`, `Measure.map`, `Equiv.Perm`, `Fintype.card`, `ENNReal`.
+- **VCVio**: `QuantumOracleSpec`, `QReg`, `QComp`, `QComp.act`, `QComp.pi`, `SubInstrument.relabel`.
+- **Mathlib**: `ENNReal`, `Fintype`, `Finset.sum`.
 -/
 
 @[expose] public section
 
-open _root_.Quantum (QuantumOracleSpec)
-open OracleComp MeasureTheory
+open _root_.Quantum
 open scoped ENNReal
 
 namespace leanSphincs.Model.Quantum
@@ -57,48 +56,77 @@ structure GameResult (numUsers : ℕ) where
   /-- Every signing request to each user, including repeats and requests returning `none`. -/
   signCalls : Fin numUsers → ℕ
 
-/-- Generate a key pair for each user from its seed, run the adversary on all public keys, and
-verify the returned forgery under the chosen user's public key, all at the same permutation `σ`.
-A new signature on a previously signed message still counts as a forgery. -/
+/-- Run the adversary with its signing requests answered by `scheme.sign` (over the shared random
+permutation), forwarding its quantum permutation rounds, counting those rounds, and recording every
+signing request and answer. Local quantum operations affect neither the round count nor the log. -/
+noncomputable def runAdversary {numUsers width : ℕ}
+    (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
+    (secretKeys : Fin numUsers → SecretKey)
+    (program : QuantumComp
+      (QuantumPermutationOracles width + SigningOracle numUsers Message Signature)
+      (Fin numUsers × Message × Signature)) :
+    QuantumComp (QuantumRandomPermutationOracles width)
+      ((Fin numUsers × Message × Signature) ×
+        List ((Fin numUsers × Message) × Option Signature) × ℕ) :=
+  go program [] 0
+where
+  go : {A : QReg} →
+      QComp (QuantumPermutationOracles width + SigningOracle numUsers Message Signature)
+        A UnitRegister (Fin numUsers × Message × Signature) →
+      List ((Fin numUsers × Message) × Option Signature) → ℕ →
+      QComp (QuantumRandomPermutationOracles width) A UnitRegister
+        ((Fin numUsers × Message × Signature) ×
+          List ((Fin numUsers × Message) × Option Signature) × ℕ)
+    | _, .pure forgery, log, calls => .pure (forgery, log, calls)
+    | _, .liftBind (.prim op) next, log, calls =>
+        .liftBind (.prim op) fun resp ↦ go (next resp) log calls
+    | _, .liftBind (.query (.inl port) E ℓ) next, log, calls =>
+        .liftBind (.query (.inl port) E ℓ) fun resp ↦ go (next resp) log (calls + 1)
+    | _, .liftBind (.query (.inr req) _ ℓ) next, log, calls =>
+        (runClassical (scheme.sign (secretKeys req.1) req.2)).bind fun answer ↦
+          (QComp.act (SubInstrument.relabel ℓ)).bind fun _ ↦
+            go (next ⟨answer⟩) (log ++ [(req, answer)]) calls
+
+/-- The game: for each user, sample a seed and generate a key pair, run the adversary on all public
+keys with `runAdversary`, and verify the returned forgery under the chosen user's public key, all
+over the same random permutation. A new signature on a previously signed message still counts as a
+forgery. -/
 noncomputable def forgeryGame [DecidableEq Message] [DecidableEq Signature] {numUsers : ℕ}
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
-    (width : ℕ) (σ : Equiv.Perm KeccakState) (seeds : Fin numUsers → Seed)
-    (adversary : Adversary numUsers width PublicKey Message Signature) :
-    @Measure (GameResult numUsers) ⊤ :=
-  -- Generate each user's key pair from its seed at the shared permutation `σ`.
-  let keys := fun user ↦ deterministic σ (scheme.generateKeys (seeds user))
+    (width : ℕ) (adversary : Adversary numUsers width PublicKey Message Signature) :
+    QuantumComp (QuantumRandomPermutationOracles width) (GameResult numUsers) := do
+  -- Sample an independent seed and generate the key pair for each user.
+  let keys ← QComp.pi fun _ : Fin numUsers ↦ do
+    let seed ← runProb scheme.sampleSeed
+    runClassical (scheme.generateKeys seed)
   let publicKeys := fun user ↦ (keys user).1
-  let sign := fun req : Fin numUsers × Message ↦ deterministic σ (scheme.sign (keys req.1).2 req.2)
-  -- Start with an empty signing transcript and zero permutation rounds.
-  let runs := runWithCounts width σ sign (adversary publicKeys)
-  -- Check the forgery against the signing transcript of the very same run.
-  @Measure.map _ _ ⊤ ⊤ (fun run ↦
-    let output := run.1
-    let forgery := output.1
-    let user := forgery.1
-    let message := forgery.2.1
-    let signature := forgery.2.2
-    let transcript := output.2
-    let verified := deterministic σ (scheme.verify (publicKeys user) message signature)
-    { won := verified && decide (((user, message), some signature) ∉ transcript)
-      directCalls := run.2
-      signCalls := fun u ↦ transcript.countP fun entry ↦ decide (entry.1.1 = u) }) runs
+  let secretKeys := fun user ↦ (keys user).2
+  -- Run the adversary on all public keys, recording signing requests and permutation rounds.
+  let run ← runAdversary scheme secretKeys (adversary publicKeys)
+  let forgery := run.1
+  let user := forgery.1
+  let message := forgery.2.1
+  let signature := forgery.2.2
+  let transcript := run.2.1
+  let directCalls := run.2.2
+  -- Verify the forgery under the chosen user's public key.
+  let verified ← runClassical (scheme.verify (publicKeys user) message signature)
+  return {
+    won := verified && decide (((user, message), some signature) ∉ transcript)
+    directCalls := directCalls
+    signCalls := fun u ↦ transcript.countP fun entry ↦ decide (entry.1.1 = u) }
 
 /-- The probability of winning within `q` permutation rounds, at most `maxSignings` signing
 requests per user, and (when `maxTotalSignings = some limit`) at most `limit` signing requests
-across all users, averaged over a uniform permutation and independent seeds sampled from
-`scheme.sampleSeed`. -/
+across all users, over a uniform random permutation and independent user seeds. -/
 noncomputable def advantage [DecidableEq Message] [DecidableEq Signature] {numUsers : ℕ}
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
     (width maxSignings : ℕ) (maxTotalSignings : Option ℕ) (q : ℕ)
     (adversary : Adversary numUsers width PublicKey Message Signature) : ℝ≥0∞ :=
-  (Fintype.card (Equiv.Perm KeccakState) : ℝ≥0∞)⁻¹ *
-    ∑ σ : Equiv.Perm KeccakState, ∑' seeds : Fin numUsers → Seed,
-      (∏ user : Fin numUsers, Pr{let sampled ← scheme.sampleSeed}[sampled = seeds user]) *
-        forgeryGame scheme width σ seeds adversary
-          {r | r.won = true ∧ r.directCalls ≤ q ∧
-            (∀ user, r.signCalls user ≤ maxSignings) ∧
-            ∀ limit, maxTotalSignings = some limit → ∑ user, r.signCalls user ≤ limit}
+  runWithRandomPermutation width (forgeryGame scheme width adversary)
+    {r | r.won = true ∧ r.directCalls ≤ q ∧
+      (∀ user, r.signCalls user ≤ maxSignings) ∧
+      ∀ limit, maxTotalSignings = some limit → ∑ user, r.signCalls user ≤ limit}
 
 /-- Strong unforgeability for up to `maxUsers` users: for every `1 ≤ numUsers ≤ maxUsers` and
 every adversary making `width` parallel coherent permutation queries per round, the probability of

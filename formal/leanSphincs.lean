@@ -1392,10 +1392,12 @@ public import Proof.Quantum.Read.Recorded
 public import Proof.Quantum.Read.Refined
 public import Proof.Quantum.Read.Sqrt
 public import Proof.Quantum.Read.Weights
+public import Proof.Quantum.Results.HonestCalls
 public import Proof.Quantum.Results.ModelBridge
 public import Proof.Quantum.Results.MultiQrpm
 public import Proof.Quantum.Results.Pack
 public import Proof.Quantum.Results.ParallelQrpm
+public import Proof.Quantum.Results.SeedVector
 public import Proof.Quantum.Results.Transcript
 public import Proof.Quantum.Results.Translate
 public import Proof.Quantum.Routing.Block
