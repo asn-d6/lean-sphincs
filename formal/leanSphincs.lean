@@ -2,6 +2,8 @@ module
 
 public import Model.Correctness
 public import Model.Costs
+public import Model.Quantum.RandomPermutationModel
+public import Model.Quantum.SufCma
 public import Model.RandomPermutationModel
 public import Model.SeedRecovery
 public import Model.SignatureScheme
