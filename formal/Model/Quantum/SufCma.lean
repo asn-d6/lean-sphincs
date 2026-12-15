@@ -17,12 +17,14 @@ and message on the same run.
 
 Depth `q` counts only the adversary's permutation rounds (each round evaluates `width` slots in
 parallel). Honest key generation, signing, and verification calls are not charged to `q`.
+`maxSignings` limits signing requests for the forged user only (`signTarget`), while
+`maxTotalSignings` limits total signing requests across all users (`signTotal`).
 
 ## External dependencies
 
 Beyond `Model/Quantum/RandomPermutationModel.lean`, this module depends on:
 - **VCVio**: `QuantumOracleSpec`, `QReg`, `QComp`, `QComp.act`, `QComp.pi`, `SubInstrument.relabel`.
-- **Mathlib**: `ENNReal`, `Fintype`, `Finset.sum`.
+- **Mathlib**: `ENNReal`.
 -/
 
 @[expose] public section
@@ -48,13 +50,15 @@ abbrev Adversary (numUsers width : ℕ) (PublicKey Message Signature : Type) :=
       (Fin numUsers × Message × Signature)
 
 /-- What a run of the game returns. -/
-structure GameResult (numUsers : ℕ) where
+structure GameResult where
   /-- Whether the forgery verifies under the chosen user's public key and is fresh. -/
   won : Bool
   /-- The adversary's permutation rounds, not the number of slots or honest calls. -/
   directCalls : ℕ
-  /-- Every signing request to each user, including repeats and requests returning `none`. -/
-  signCalls : Fin numUsers → ℕ
+  /-- All signing requests across all users, including repeats and requests returning `none`. -/
+  signTotal : ℕ
+  /-- Signing requests for the user of the forgery only, including repeats and failures. -/
+  signTarget : ℕ
 
 /-- Run the adversary with its signing requests answered by `scheme.sign` (over the shared random
 permutation), forwarding its quantum permutation rounds, counting those rounds, and recording every
@@ -94,7 +98,7 @@ forgery. -/
 noncomputable def forgeryGame [DecidableEq Message] [DecidableEq Signature] {numUsers : ℕ}
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
     (width : ℕ) (adversary : Adversary numUsers width PublicKey Message Signature) :
-    QuantumComp (QuantumRandomPermutationOracles width) (GameResult numUsers) := do
+    QuantumComp (QuantumRandomPermutationOracles width) GameResult := do
   -- Sample an independent seed and generate the key pair for each user.
   let keys ← QComp.pi fun _ : Fin numUsers ↦ do
     let seed ← runProb scheme.sampleSeed
@@ -114,31 +118,34 @@ noncomputable def forgeryGame [DecidableEq Message] [DecidableEq Signature] {num
   return {
     won := verified && decide (((user, message), some signature) ∉ transcript)
     directCalls := directCalls
-    signCalls := fun u ↦ transcript.countP fun entry ↦ decide (entry.1.1 = u) }
+    signTotal := transcript.length
+    signTarget := transcript.countP fun entry ↦ decide (entry.1.1 = user) }
 
 /-- The probability of winning within `q` permutation rounds, at most `maxSignings` signing
-requests per user, and (when `maxTotalSignings = some limit`) at most `limit` signing requests
-across all users, over a uniform random permutation and independent user seeds. -/
+requests for the user of the forgery (`signTarget`), and at most `maxTotalSignings` signing
+requests across all users (`signTotal`), over a uniform random permutation and independent user
+seeds. -/
 noncomputable def advantage [DecidableEq Message] [DecidableEq Signature] {numUsers : ℕ}
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
-    (width maxSignings : ℕ) (maxTotalSignings : Option ℕ) (q : ℕ)
+    (width maxSignings maxTotalSignings q : ℕ)
     (adversary : Adversary numUsers width PublicKey Message Signature) : ℝ≥0∞ :=
   runWithRandomPermutation width (forgeryGame scheme width adversary)
     {r | r.won = true ∧ r.directCalls ≤ q ∧
-      (∀ user, r.signCalls user ≤ maxSignings) ∧
-      ∀ limit, maxTotalSignings = some limit → ∑ user, r.signCalls user ≤ limit}
+      r.signTarget ≤ maxSignings ∧ r.signTotal ≤ maxTotalSignings}
 
 /-- Strong unforgeability for up to `maxUsers` users: for every `1 ≤ numUsers ≤ maxUsers` and
 every adversary making `width` parallel coherent permutation queries per round, the probability of
-winning within `q` rounds, `maxSignings` signing requests per user, and any optional total signing
-cap `maxTotalSignings` is at most `bound`. The adversary may exceed any budget on other runs. With
-`maxUsers = 0` there is no number of users to bound, and every scheme satisfies the definition. -/
+winning within `q` rounds, `maxSignings` signing requests for the forged user, and
+`maxTotalSignings numUsers` total signing requests across all users is at most `bound`. Non-target
+users may exceed `maxSignings` as long as total requests stay within `maxTotalSignings numUsers`.
+The adversary may exceed any budget on other runs. With `maxUsers = 0` there is no number of users
+to bound, and every scheme satisfies the definition. -/
 def StronglyUnforgeable [DecidableEq Message] [DecidableEq Signature]
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
-    (maxUsers width maxSignings : ℕ) (maxTotalSignings : Option ℕ)
+    (maxUsers width maxSignings : ℕ) (maxTotalSignings : ℕ → ℕ)
     (q : ℕ) (bound : ℝ≥0∞) : Prop :=
   ∀ numUsers : ℕ, 1 ≤ numUsers → numUsers ≤ maxUsers →
   ∀ adversary : Adversary numUsers width PublicKey Message Signature,
-    advantage scheme width maxSignings maxTotalSignings q adversary ≤ bound
+    advantage scheme width maxSignings (maxTotalSignings numUsers) q adversary ≤ bound
 
 end leanSphincs.Model.Quantum

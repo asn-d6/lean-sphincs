@@ -12,7 +12,8 @@ namespace leanSphincs.QuantumGame.Multi
 open Spec Stopped Curves
 open scoped ENNReal
 
-/-- Signing allowances: one cap shared by all keys, or one per key. -/
+/-- Both policies cap requests to the forged user at `s`. The total allowance is `s`
+for `shared` and `n * s` for `perUser`, with no individual limit on any other user. -/
 inductive Policy where
   | shared
   | perUser
@@ -25,7 +26,7 @@ def cap (p : Profile) (n : ℕ) : Policy → ℕ
 /-- The four evaluated populations `2^10, 2^20, 2^30, 2^40`. -/
 def users (k : Fin 4) : ℕ := 2 ^ (10 * (k.val + 1))
 
-/-- Signing attempts that can actually be served: `t = min B (n s)`. -/
+/-- Physical attempt allowance in the estimates. Both policies have `B ≤ n * s` for `n > 0`. -/
 def attempts (p : Profile) (n B : ℕ) : ℕ := min B (n * p.limit)
 
 /-- Unordered pairs of keys, `C = n choose 2`. -/

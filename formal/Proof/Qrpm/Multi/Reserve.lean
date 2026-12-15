@@ -61,7 +61,7 @@ theorem meterTape_bound (c : ℝ≥0∞) (g : H) (h r : ℕ) (cap : Q → ℕ) (
 same completion give growth `√N`. -/
 theorem meterTape_grows (N : ℝ≥0∞) {g : H} {cap : Q → ℕ} {ρ : SubState (A × D)}
     {σ : SubState (B × D)} (hw : wt σ ≤ wt ρ)
-    (hl : ∀ e, seen g ≤ e →
+    (hl : ∀ e,
       ev g e σ ^ (2⁻¹ : ℝ) ≤ ev g e ρ ^ (2⁻¹ : ℝ) + (N * rt e * wt ρ) ^ (2⁻¹ : ℝ)) :
     (meterTape T res seen ev rt valid verify fixed fee).Grows (N ^ (2⁻¹ : ℝ)) g cap ρ σ :=
   ⟨hw, tapeBank_layer T res seen ev N rt hl⟩
@@ -70,27 +70,27 @@ theorem meterTape_grows (N : ℝ≥0∞) {g : H} {cap : Q → ℕ} {ρ : SubStat
 `√ev σ ≤ √ev ρ + κ √(rate · wt ρ)` (e.g. the compiled macro with `κ = 6 √m`) give growth `κ`. -/
 theorem meterTape_grows_coeff (κ : ℝ≥0∞) {g : H} {cap : Q → ℕ} {ρ : SubState (A × D)}
     {σ : SubState (B × D)} (hw : wt σ ≤ wt ρ)
-    (hl : ∀ e, seen g ≤ e →
+    (hl : ∀ e,
       ev g e σ ^ (2⁻¹ : ℝ) ≤ ev g e ρ ^ (2⁻¹ : ℝ) + κ * (rt e * wt ρ) ^ (2⁻¹ : ℝ)) :
     (meterTape T res seen ev rt valid verify fixed fee).Grows κ g cap ρ σ := by
   have hκ : (κ ^ 2) ^ (2⁻¹ : ℝ) = κ := by
     rw [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]; norm_num
-  have := meterTape_grows T res seen ev rt valid verify fixed fee (κ ^ 2) (cap := cap) hw fun e he ↦ by
+  have := meterTape_grows T res seen ev rt valid verify fixed fee (κ ^ 2) (cap := cap) hw fun e ↦ by
     rw [mul_assoc, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : (0 : ℝ) ≤ 2⁻¹), hκ]
-    exact hl e he
+    exact hl e
   rwa [hκ] at this
 
 /-- **The whole macro.** Per-completion estimates of the six composed sublayers,
 `√ev σ ≤ √ev ρ + 6 √(P · rate · wt ρ)`, give growth `6 √P`. -/
 theorem meterTape_grows_six (P : ℕ) {g : H} {cap : Q → ℕ} {ρ : SubState (A × D)}
     {σ : SubState (B × D)} (hw : wt σ ≤ wt ρ)
-    (hl : ∀ e, seen g ≤ e →
+    (hl : ∀ e,
       ev g e σ ^ (2⁻¹ : ℝ) ≤ ev g e ρ ^ (2⁻¹ : ℝ) + 6 * (P * rt e * wt ρ) ^ (2⁻¹ : ℝ)) :
     (meterTape T res seen ev rt valid verify fixed fee).Grows (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) g cap
       ρ σ :=
-  meterTape_grows_coeff T res seen ev rt valid verify fixed fee _ hw fun e he ↦ by
+  meterTape_grows_coeff T res seen ev rt valid verify fixed fee _ hw fun e ↦ by
     rw [mul_assoc 6, ← ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : (0 : ℝ) ≤ 2⁻¹), ← mul_assoc]
-    exact hl e he
+    exact hl e
 
 /-- A map below the event at every completion grows at no cost. -/
 theorem meterTape_grows_of_le (c : ℝ≥0∞) {g : H} {cap : Q → ℕ} {ρ : SubState (A × D)}

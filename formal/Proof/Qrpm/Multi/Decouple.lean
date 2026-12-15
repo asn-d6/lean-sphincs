@@ -16,8 +16,7 @@ user and every honest algorithm. There is no user-by-user hybrid and no guessed 
 2. colliding public key words are split off once at `C(n, 2) / 2^160`, as an outer flag;
 3. on injective key words the PRF hop switches all `n · 2^320` PRF inputs at once (`prf`).
 
-Each hop costs `cost n P q t δ + √β` with the *total* signing budget `t` of `Bounded a q t s`;
-`decouple_tight` uses `Bounded.tighten` for `min t (n * s)`.
+Each hop costs `cost n P q t δ + √β` with the *total* signing budget `t` of `Bounded a q t s`.
 -/
 
 namespace leanSphincs.QuantumGame.Multi.Qrpm
@@ -74,10 +73,5 @@ theorem decouple (ha : Bounded a q t s) :
     _ = privateWin p a ^ (2⁻¹ : ℝ) + loss n P q t := by
         rw [loss]
         ring
-
-/-- The same, with the total signing budget tightened to `min t (n * s)`. -/
-theorem decouple_tight (ha : Bounded a q t s) :
-    rpmWin p a ^ (2⁻¹ : ℝ) ≤ privateWin p a ^ (2⁻¹ : ℝ) + loss n P q (min t (n * s)) :=
-  decouple p (Bounded.tighten ha)
 
 end leanSphincs.QuantumGame.Multi.Qrpm

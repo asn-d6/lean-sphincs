@@ -96,16 +96,19 @@ parallel, choosing forward (`π`) or inverse (`π⁻¹`) coherently in superposi
 registers. Signing requests are classical (every request counts, including repeats and `none`).
 Depth `q` counts only the adversary's permutation rounds (`P · q` counts available query slots,
 not quantum gates); honest keygen, signing, and verification calls are not charged to `q`. As in
-the classical game, all budgets are part of the winning event (unconditioned).
+the classical game, `maxSignings` applies only to the forged user (`signTarget`), while
+`maxTotalSignings` caps total signing requests across all users (`signTotal`), so non-target users
+may exceed `maxSignings` as long as total signing requests stay within `maxTotalSignings`. All
+budgets are part of the winning event (unconditioned).
 
-| Setting | Profile | Signing cap | General bound for all `(P, q)` | Work `P · q` at `q ≤ 2^40` (`≤ 1/2`) |
+| Setting | Profile | Forged user / total signing cap | General bound for all `(P, q)` | Work `P · q` at `q ≤ 2^40` (`≤ 1/2`) |
 |---|---|---|---|---:|
-| Single-user (`1`) | `standard` | `130,687` | `(5400 · P · q² + 3456 · P · q · 2^20) / 2^160 + 3 / 2^56` | `2^108` |
-| Single-user (`1`) | `automated` | `33,981,680` | `(7776 · P · q² + 3456 · P · q) / 2^160 + 3 / 2^56` | `2^107` |
-| Multi-user (`≤ 2^40`) | `standard` | `130,687` total | `(7,168 · P · q² + 155,526 · P · q · 2^20) / 2^160 + 1 / 2^12` | `2^107` |
-| Multi-user (`≤ 2^40`) | `standard` | `130,687` / user | `(768,759,040 · P · q² + 155,526 · P · q · 2^20) / 2^160 + 1 / 2^12` | `2^91` |
-| Multi-user (`≤ 2^40`) | `automated` | `33,981,680` total | `(9,873 · P · q² + 155,526 · P · q) / 2^160 + 1 / 2^12` | `2^107` |
-| Multi-user (`≤ 2^40`) | `automated` | `33,981,680` / user | `(69,234,809 · P · q² + 155,526 · P · q) / 2^160 + 1 / 2^12` | `2^94` |
+| Single-user (`1`) | `standard` | `130,687` / `130,687` | `(5400 · P · q² + 3456 · P · q · 2^20) / 2^160 + 3 / 2^56` | `2^108` |
+| Single-user (`1`) | `automated` | `33,981,680` / `33,981,680` | `(7776 · P · q² + 3456 · P · q) / 2^160 + 3 / 2^56` | `2^107` |
+| Multi-user (`≤ 2^40`) | `standard` | `130,687` / `130,687` | `(7,168 · P · q² + 155,526 · P · q · 2^20) / 2^160 + 1 / 2^12` | `2^107` |
+| Multi-user (`≤ 2^40`) | `standard` | `130,687` / `n · 130,687` | `(768,759,040 · P · q² + 155,526 · P · q · 2^20) / 2^160 + 1 / 2^12` | `2^91` |
+| Multi-user (`≤ 2^40`) | `automated` | `33,981,680` / `33,981,680` | `(9,873 · P · q² + 155,526 · P · q) / 2^160 + 1 / 2^12` | `2^107` |
+| Multi-user (`≤ 2^40`) | `automated` | `33,981,680` / `n · 33,981,680` | `(69,234,809 · P · q² + 155,526 · P · q) / 2^160 + 1 / 2^12` | `2^94` |
 
 The additive floors (`3 / 2^56` single-user, `1 / 2^12` multi-user at `2^40` users) are
 query-independent proof artifacts absorbing honest-party calls and sponge collision error, not

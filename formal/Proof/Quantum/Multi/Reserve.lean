@@ -17,14 +17,13 @@ current disclosures `seen h` of the record.
 * `tapeBook`: the reserve book of a completion, an event family and a rate.
 * `tapeBank_instrument`, `tapeBank_le_of`, `le_tapeBank`: framed instruments and projections
   contract the bank; an event dominated by every completion is dominated by the bank.
-* `current_le_tapeBank`, `current_le_tapeRate`: terminal domination of monotone events.
 * `tapeBank_step_le`, `tapeRate_step_le`: a memo hit consumes residual capacity and discloses
   nothing; the unused forecast head is discarded by monotonicity.
 * `tapeBank_layer`: per-completion layer estimates with frozen targets average to one estimate
   with coefficient `√N`, the rate averaged under the same completion.
 * `pooledRes`, `separateRes`: the residual of the pooled and separate tapes is the residual
-  capacity of the book, and a signing request decrements it by `Tapes.step` exactly when the tapes
-  allow it.
+  capacity of the book. A request decrements it by `Tapes.step`, saturating at zero for separate
+  tapes, where requests remain allowed even after a user loses eligibility.
 -/
 
 namespace leanSphincs.QuantumGame.Multi
@@ -89,34 +88,19 @@ theorem tapeBank_le_of {B : QReg} {h : H} {cap : Q → ℕ} {ρ : SubState (A ×
 per-completion estimates mix into one; the rate is averaged under the same completion. -/
 theorem tapeBank_layer {B : QReg} (N : ℝ≥0∞) (r : (Fin n → Multiset V) → ℝ≥0∞) {h : H}
     {cap : Q → ℕ} {ρ : SubState (A × D)} {σ : SubState (B × D)}
-    (hl : ∀ e, seen h ≤ e →
+    (hl : ∀ e,
       ev h e σ ^ (2⁻¹ : ℝ) ≤ ev h e ρ ^ (2⁻¹ : ℝ) + (N * r e * wt ρ) ^ (2⁻¹ : ℝ)) :
     tapeBank T res seen ev h cap σ ^ (2⁻¹ : ℝ) ≤ tapeBank T res seen ev h cap ρ ^ (2⁻¹ : ℝ) +
       N ^ (2⁻¹ : ℝ) * (tapeRate T res seen r h cap * wt ρ) ^ (2⁻¹ : ℝ) := by
-  have h2 := Compare.avg_two _ _ (fun t ↦ N * r (T.complete (res cap) t (seen h)) * wt ρ)
-    fun t ↦ hl _ (T.le_complete (res cap) t (seen h))
-  have e : (avg fun t ↦ N * r (T.complete (res cap) t (seen h)) * wt ρ) =
-      N * (tapeRate T res seen r h cap * wt ρ) := by
-    unfold tapeRate Tapes.expect
-    simp only [mul_assoc]
-    rw [QuantumGame.avg_mul N, mul_comm (avg _) (wt ρ), ← QuantumGame.avg_mul (wt ρ)]
-    simp only [mul_comm (wt ρ)]
-  refine h2.trans_eq ?_
-  unfold tapeBank Tapes.expect
-  rw [e, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : (0 : ℝ) ≤ 2⁻¹)]
+  refine (Tapes.expect_two (T := T) (r := res cap) (d := seen h)
+    (Φ := fun e ↦ ev h e σ) (Ψ := fun e ↦ ev h e ρ) (Θ := fun e ↦ N * r e * wt ρ) hl).trans_eq ?_
+  unfold tapeBank tapeRate
+  rw [Tapes.expect_mul_right, Tapes.expect_mul, mul_assoc,
+    ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : (0 : ℝ) ≤ 2⁻¹)]
 
 section monotone
 
 variable [Nonempty V] {T res seen ev}
-
-/-- **Terminal domination.** A monotone event at the current disclosures is below the bank. -/
-theorem current_le_tapeBank {h : H} {cap : Q → ℕ} {ρ : SubState (A × D)}
-    (hm : Monotone fun d ↦ ev h d ρ) : ev h (seen h) ρ ≤ tapeBank T res seen ev h cap ρ :=
-  Tapes.le_expect hm
-
-theorem current_le_tapeRate {r : (Fin n → Multiset V) → ℝ≥0∞} (hr : Monotone r) (h : H)
-    (cap : Q → ℕ) : r (seen h) ≤ tapeRate T res seen r h cap :=
-  Tapes.le_expect hr
 
 /-- **Memo hit, bank.** A request that discloses nothing consumes one unit of the residual; the
 unused head of the forecast is discarded by monotonicity. -/
@@ -164,12 +148,8 @@ theorem separateRes_after (cap : Fin n → ℕ) (u : Fin n) (m : Req) :
       (Tapes.separate n V).step (separateRes cap) u :=
   separate_after cap u m
 
-theorem separateRes_allows {cap : Fin n → ℕ} {u : Fin n} {m : Req}
-    (h : ∀ j, separateCost (J := J) j (.sign u m) ≤ cap j) :
-    (Tapes.separate n V).Allows (separateRes cap) u := by
-  have := h u
-  simp only [separateCost, atUser, ite_true] at this
-  exact this
+theorem separateRes_allows {cap : Fin n → ℕ} {u : Fin n} :
+    (Tapes.separate n V).Allows (separateRes cap) u := trivial
 
 end policies
 

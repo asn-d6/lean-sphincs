@@ -201,10 +201,10 @@ theorem memo_wordₙ (hu : UsableAll π p A T Y K t)
 requests: fresh keys through the clear projection and the stopped scan, repeated keys through the
 saved page, every request consuming one attempt. -/
 theorem request_ruleₙ (hu : UsableAll π p A T Y K t) (hA : Function.Injective A) (hn : n ≤ 2 ^ 40)
-    (step : ∀ cap u m, res (ReserveBook.after cost cap (.sign u m)) = Tp.step (res cap) u)
-    (allows : ∀ {cap u m}, (∀ i, cost i (.sign u m) ≤ cap i) → Tp.Allows (res cap) u) :
-    BookRequest (P := P) (issₙ π p A w t us m₀) (Bk) (increment P) cost := by
-  intro D u m E e j cl h r cap ρ hcost hv f hf hk
+    (step : ∀ cap u m, res (ReserveBook.after cost cap (.sign u m)) = Tp.step (res cap) u) :
+    BookRequest (P := P) (issₙ π p A w t us m₀) (Bk) (increment P) cost
+      (fun cap ↦ Tp.Allows (res cap)) := by
+  intro D u m E e j cl h r cap ρ allowed hv f hf hk
   let _ := p.params
   change (keyedIssue (Keyed.request (oracleₙ p m₀) w (issueAt π p A w us) u m E e)
     (clearOffₙ π p A w Reg D (u, m)) (u, m) cl.2 ρ
@@ -212,24 +212,24 @@ theorem request_ruleₙ (hu : UsableAll π p A T Y K t) (hA : Function.Injective
   rcases hz : cl.2 (u, m) with _ | z
   · simp only [keyedIssue, hz]
     refine Curves.root_le_of_le_sq (avg_le fun z ↦ Curves.le_sq_of_root_le ?_)
-    exact fresh_wordₙ π p P A w t us m₀ Tp res cost hu hA hn u m e j cl h r cap (allows hcost)
+    exact fresh_wordₙ π p P A w t us m₀ Tp res cost hu hA hn u m e j cl h r cap allowed
       (step cap u m) hv hz hf hk z
   · simp only [keyedIssue, hz]
-    exact memo_wordₙ π p P A w t us m₀ Tp res cost hu u m e j cl h r cap (allows hcost)
+    exact memo_wordₙ π p P A w t us m₀ Tp res cost hu u m e j cl h r cap allowed
       (step cap u m) hv hz hf hk
 
 /-- **The signing law of the pooled joint book.** -/
 theorem request_ruleₙ_pool (hu : UsableAll π p A T Y K t) (hA : Function.Injective A)
     (hn : n ≤ 2 ^ 40) :
     BookRequest (P := P) (issₙ π p A w t us m₀)
-      (poolBookₙ (M := M) π p A T Y K Fz t Reg P) (increment P) pooledCost :=
-  request_ruleₙ π p P A w t us m₀ _ _ _ hu hA hn pooledRes_after pooledRes_allows
+      (poolBookₙ (M := M) π p A T Y K Fz t Reg P) (increment P) pooledCost (fun cap _ ↦ 0 < cap ()) :=
+  request_ruleₙ π p P A w t us m₀ _ _ _ hu hA hn pooledRes_after
 
 /-- **The signing law of the separate joint book.** -/
 theorem request_ruleₙ_sep (hu : UsableAll π p A T Y K t) (hA : Function.Injective A)
     (hn : n ≤ 2 ^ 40) :
     BookRequest (P := P) (issₙ π p A w t us m₀)
-      (sepBookₙ (M := M) π p A T Y K Fz t Reg P) (increment P) separateCost :=
-  request_ruleₙ π p P A w t us m₀ _ _ _ hu hA hn separateRes_after separateRes_allows
+      (sepBookₙ (M := M) π p A T Y K Fz t Reg P) (increment P) separateCost (fun _ _ ↦ True) :=
+  request_ruleₙ π p P A w t us m₀ _ _ _ hu hA hn separateRes_after
 
 end leanSphincs.QuantumGame.Multi.Qrpm

@@ -38,17 +38,17 @@ theorem book_award_start (p : Profile) {π : Equiv.Perm (QuantumBridge.X × Quan
     {val : ∀ {A : QReg}, RpmTree n P A → CtxJ n → SubState (A × QReg.of (StoreJ p n M)) → ℝ≥0∞}
     {iss : IssueMap n (QReg.of (StoreJ p n M)) (CtxJ n)} (hv : Unfolds val (simLayer m₀ π) iss)
     (leafP : BookLeaf (P := P) val (poolBookₙ π p A T y f
-      (letI := p.params; startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P) (increment P))
+      (letI := p.params; startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P) (increment P) (fun _ _ ↦ True))
     (reqP : BookRequest (P := P) iss (poolBookₙ π p A T y f
       (letI := p.params; startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P) (increment P)
-      pooledCost)
+      pooledCost (fun cap _ ↦ 0 < cap ()))
     (leafS : BookLeaf (P := P) val (sepBookₙ π p A T y f
-      (letI := p.params; startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P) (increment P))
+      (letI := p.params; startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P) (increment P) (fun cap u ↦ 0 < cap u))
     (reqS : BookRequest (P := P) iss (sepBookₙ π p A T y f
       (letI := p.params; startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P) (increment P)
-      separateCost)
+      separateCost (fun _ _ ↦ True))
     {a : Adversary n P (rpmReg (QuantumBridge.X × QuantumBridge.Z))} {q B : ℕ}
-    (ha : Bounded a q B p.limit) (hPq : P * q ≤ 2 ^ 151) (pk : Fin n → PK) :
+    (ha : Capped a q B p.limit) (hPq : P * q ≤ 2 ^ 151) (pk : Fin n → PK) :
     val (a pk) ([], fun _ ↦ none) (startJ π p A T y f t m₁) ≤
       bankAmp P q (attempts p n B) (forecastPrice p n B) (fSign p) ^ 2 *
         wt (startJ π p A T y f t m₁) :=

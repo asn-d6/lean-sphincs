@@ -155,6 +155,7 @@ theorem paidₙ_le_bookₙ (hA : Function.Injective A) (hn : n ≤ 2 ^ 40) {t : 
     (o : Multi.Output n) (c : ℝ≥0∞) {j : Fin n → @StaticWave.Journal p.params}
     {mo : Keyed.Memo (Keyed.Key n)} {h r : ℕ} {cap : Q → ℕ}
     {ρ : SubState (U × @Storeₙ p.params M n)}
+    (eligible : Tp.Eligible (res cap) o.1.1)
     (hv : (bookₙ π p A (@table p.params n w) (@ys p.params n w) (@fs p.params n w)
       (@startHwJ p.params n (mats p A (@table p.params n w)) (@ys p.params n w) π
         (@fs p.params n w) t) t
@@ -169,7 +170,16 @@ theorem paidₙ_le_bookₙ (hA : Function.Injective A) (hn : n ≤ 2 ^ 40) {t : 
   let := p.params
   obtain ⟨hfit, L, hsaved, hroom, hst⟩ := hv
   have hi := hU.capJ_injective
-  have hx := leaf_heldₙ (M := M) π p A w t hU he (fun i ↦ hU.apart i) o hfit hsaved
+  -- Verification reads one user's log. Nothing is required of a retired coordinate.
+  let d : Fin n → Multiset ForsPrice.View := fun i ↦ if i = o.1.1 then (j i).seen else 0
+  have hd : ∀ e, (∀ i, Tp.Eligible (res cap) i → Shared.seenₙ j i ≤ e i) → d ≤ e := by
+    intro e covered i
+    dsimp only [d]
+    split
+    · subst i; exact covered _ eligible
+    · exact Multiset.zero_le _
+  have hx := leaf_heldₙ (M := M) π p A w t hU he (fun i ↦ hU.apart i) o d
+    (ite_eq_left rfl) hfit hsaved
   rw [startₙ_eq t hi] at hx
   obtain ⟨mg, hmg, hgr⟩ := hroom.space
   have hg : QuerySupportedOn (fun m : U × Storeₙ M n ↦ dbGrade m.2.1) (Set.Iic (2 ^ 155))
@@ -177,17 +187,17 @@ theorem paidₙ_le_bookₙ (hA : Function.Injective A) (hn : n ≤ 2 ^ 40) {t : 
     (Room.supported_live _ _ _ hgr).mono fun _ hm ↦ Set.mem_Iic.2 ((Set.mem_Iic.1 hm).trans (by omega))
   have hpaid := paidₙ_le_of π p A w m₀ o _ (fun W m ↦ upClosed_slice_shadow7ₙ W m)
     (N := 2 ^ 155 + 3 * 920) (ENNReal.add_ne_top.2 ⟨shortHₙ_ne_top _, by simp⟩)
-    (fun W m ↦ freshBound_bookBad7ₙ hA hn o.1.1 hU j (Shared.seenₙ j) W m) le_rfl _ _ hx ρ
+    (fun W m ↦ freshBound_bookBad7ₙ hA hn o.1.1 hU j d W m) le_rfl _ _ hx ρ
     (supp_of_stateJ t hst) hg
   refine hpaid.trans ?_
   rw [bookₙ_bound]
-  refine reserve_mono ((evₙ_eq j (Shared.seenₙ j) ρ).symm.le.trans (mass_le_bookₙ_bank (f := fs w) (B := gReg (mats p A (table w)) (ys w) π t) (P := P)
-      (Tp := Tp) (res := res) j cap ρ)) ?_ le_rfl
+  refine reserve_mono ((evₙ_eq j d ρ).symm.le.trans (mass_le_bookₙ_bank (f := fs w) (B := gReg (mats p A (table w)) (ys w) π t) (P := P)
+      (Tp := Tp) (res := res) j cap ρ d hd)) ?_ le_rfl
     (by norm_num) le_self_add
   rw [← price6ₙ_eq]
   exact mul_le_mul_left (price6ₙ_le_bookₙ_rate (M := M) (π := π) (A := A) (T := table w) (y := ys w)
     (f := fs w) (F := startHwJ (mats p A (table w)) (ys w) π (fs w) t) (t := t)
-    (B := gReg (mats p A (table w)) (ys w) π t) (P := P) (Tp := Tp) (res := res) j cap) _
+    (B := gReg (mats p A (table w)) (ys w) π t) (P := P) (Tp := Tp) (res := res) j cap d hd) _
 
 end leanSphincs.QuantumGame.Multi.Qrpm
 

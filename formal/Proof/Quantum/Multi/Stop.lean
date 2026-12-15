@@ -8,23 +8,19 @@ public import Proof.Quantum.Budget.Stop
 /-!
 # Stopping the multi-user adversary
 
-`stopFrom rq rb rs` runs a program over the tagged interface of `Proof/Quantum/Compat/MultiSufCma.lean`
-until its first command whose direct cost exceeds the remaining depth `rq`, whose signing cost
-exceeds the remaining total `rb`, or whose cost to some user `u` exceeds that user's remaining
-`rs u`, and fails there with no mass (`QuantumGame.abort`) before issuing the command. A user who
-has spent its budget blocks only further requests to itself. `stop q B s a` stops the adversary at
-every public-key vector, from the constant per-user budget `s`.
+`stopFrom rq rb s used` stops before the first command exceeding the remaining depth `rq` or
+signing total `rb`. It tracks the requests to each user in `used`, but tests the individual
+cap `s` only at a returning leaf, against the selected user. Either failure has zero mass
+(`QuantumGame.abort`). Requests to other users never make the target ineligible.
 
-* `isChargeBound_stopFrom_direct`, `isChargeBound_stopFrom_signing`,
-  `isChargeBound_stopFrom_user`, `bounded_stop`: the stopped program is bounded on every path;
+* `bounded_stopFrom`, `bounded_stop`: the stopped program is bounded on every path;
 * `stopFrom_eq_self`, `stop_eq_of_bounded`: stopping changes nothing in a program already bounded
   on every path;
-* `logSigns_stopFrom`, `logged_stop`: logging commutes with stopping;
-* `length_logAfter`, `count_logAfter`: each command appends exactly its signing charge to the log,
+* `length_logAfter`, `logCount_logAfter`: each command appends exactly its signing charge to the log,
   and its charge to user `u` to that user's entries, also when the signer answers `none`;
 * `branch_run_countFrom_stopFrom`: against every runtime, the counted logged run of the stopped
   program is that of the original program restricted, branch by branch, to the leaves whose
-  totals and per-user log counts fit the budgets;
+  totals and target log count fit the budgets;
 * `countLawOf_signCount_ne_length`, `length_eq_sum_userCount`: the number of signing requests is
   the length of the log on almost every path, and the length of the log is the sum of the
   per-user counts.
@@ -52,115 +48,69 @@ def logCount (u : Fin n) (log : Log n) : ℕ :=
 
 theorem userCount_eq (u : Fin n) (z : GameResult n) : userCount u z = logCount u z.1.2 := rfl
 
-/-- A command fits the remaining budgets when none of its three kinds of cost exceeds them. -/
-abbrev Fits {A : QReg} (rq rb : ℕ) (rs : Fin n → ℕ)
-    (c : QuantumComp.Cmd .instruments (taggedSpec n T) A) : Prop :=
-  charge direct A c ≤ rq ∧ charge signing A c ≤ rb ∧ ∀ u, charge (atUser u) A c ≤ rs u
-
-/-- Run until the first command that does not fit the remaining depth `rq`, total `rb` and
-per-user budgets `rs`, and fail there. -/
-noncomputable def stopFrom {X : QReg → Type} :
-    {A : QReg} → ℕ → ℕ → (Fin n → ℕ) → IFreeM (Cmds (taggedSpec n T)) X A →
-      IFreeM (Cmds (taggedSpec n T)) X A
-  | _, _, _, _, .pure x => .pure x
-  | _, rq, rb, rs, .liftBind c k =>
-      if Fits rq rb rs c then
-        .liftBind c fun b ↦ stopFrom (rq - charge direct _ c) (rb - charge signing _ c)
-          (fun u ↦ rs u - charge (atUser u) _ c) (k b)
+/-- Stop before exceeding either global budget. Reject an over-budget target only at return. -/
+noncomputable def stopFrom : {A : QReg} → ℕ → ℕ → ℕ → (Fin n → ℕ) →
+    IFreeM (Cmds (taggedSpec n T)) (QuantumComp₂.Leaf U (Forgery n)) A →
+    IFreeM (Cmds (taggedSpec n T)) (QuantumComp₂.Leaf U (Forgery n)) A
+  | _, _, _, s, used, IFreeM.pure x => if used x.2.1 ≤ s then IFreeM.pure x else abort
+  | _, rq, rb, s, used, IFreeM.liftBind c k =>
+      if charge direct _ c ≤ rq ∧ charge signing _ c ≤ rb then
+        IFreeM.liftBind c fun b ↦ stopFrom (rq - charge direct _ c) (rb - charge signing _ c) s
+          (fun u ↦ used u + charge (atUser u) _ c) (k b)
       else abort
 
-/-- The adversary stopped before its first direct round beyond `q`, signing request beyond `B`
-overall, or signing request beyond `s` to one user. -/
+/-- Start with the full depth and signing budgets and no requests to any user. -/
 noncomputable def stop (q B s : ℕ) (a : TaggedAdversary n T) : TaggedAdversary n T :=
-  fun pk ↦ stopFrom q B (fun _ ↦ s) (a pk)
+  fun pk ↦ stopFrom q B s 0 (a pk)
 
 section
-variable {X : QReg → Type} {A : QReg} {rq rb : ℕ} {rs : Fin n → ℕ}
-  {c : (Cmds (taggedSpec n T)).A A}
-  {k : (b : (Cmds (taggedSpec n T)).B A c) → IFreeM (Cmds (taggedSpec n T)) X
-    ((Cmds (taggedSpec n T)).src A c b)}
+variable {A : QReg}
 
-theorem stopFrom_liftBind_of_fits (h : Fits rq rb rs c) :
-    stopFrom rq rb rs (.liftBind c k) =
-      .liftBind c fun b ↦ stopFrom (rq - charge direct _ c) (rb - charge signing _ c)
-        (fun u ↦ rs u - charge (atUser u) _ c) (k b) := by
-  rw [stopFrom, ite_eq_left h]
-
-theorem stopFrom_liftBind_of_not (h : ¬ Fits rq rb rs c) :
-    stopFrom rq rb rs (.liftBind c k) = abort := by
-  rw [stopFrom, ite_eq_right h]
-
-end
-
-/-! ## Charges -/
-
-section
-variable {X : QReg → Type} {A : QReg}
-
-/-- A stopped program makes at most `rq` direct rounds on every path. -/
-theorem isChargeBound_stopFrom_direct (rq rb : ℕ) (rs : Fin n → ℕ)
-    (x : IFreeM (Cmds (taggedSpec n T)) X A) :
-    IFreeM.IsChargeBound (stopFrom rq rb rs x) (charge direct) rq := by
-  induction x using IFreeM.inductionOn generalizing rq rb rs with
-  | pure _ _ => trivial
+/-- The stopped program respects both global budgets and returns only eligible targets. -/
+theorem bounded_stopFrom (rq rb s : ℕ) (used : Fin n → ℕ)
+    (x : QComp (taggedSpec n T) A U (Forgery n)) :
+    IFreeM.IsChargeBound (stopFrom rq rb s used x) (charge direct) rq ∧
+    IFreeM.IsChargeBound (stopFrom rq rb s used x) (charge signing) rb ∧
+    TargetBound s used (stopFrom rq rb s used x) := by
+  induction x using IFreeM.inductionOn generalizing rq rb used with
+  | pure _ l =>
+      rw [stopFrom]
+      split_ifs with h
+      · exact ⟨by trivial, by trivial, h⟩
+      · exact ⟨isChargeBound_abort (charge_onQueries _) rq,
+          isChargeBound_abort (charge_onQueries _) rb, fun b ↦ b.down.elim⟩
   | liftBind _ c k ih =>
-      by_cases h : Fits rq rb rs c
-      · rw [stopFrom_liftBind_of_fits h]
-        exact (IFreeM.isChargeBound_liftBind_iff _ _ _).2 ⟨h.1, fun b ↦ ih b _ _ _⟩
-      · rw [stopFrom_liftBind_of_not h]
-        exact isChargeBound_abort (charge_onQueries _) rq
-
-/-- A stopped program makes at most `rb` signing requests on every path. -/
-theorem isChargeBound_stopFrom_signing (rq rb : ℕ) (rs : Fin n → ℕ)
-    (x : IFreeM (Cmds (taggedSpec n T)) X A) :
-    IFreeM.IsChargeBound (stopFrom rq rb rs x) (charge signing) rb := by
-  induction x using IFreeM.inductionOn generalizing rq rb rs with
-  | pure _ _ => trivial
-  | liftBind _ c k ih =>
-      by_cases h : Fits rq rb rs c
-      · rw [stopFrom_liftBind_of_fits h]
-        exact (IFreeM.isChargeBound_liftBind_iff _ _ _).2 ⟨h.2.1, fun b ↦ ih b _ _ _⟩
-      · rw [stopFrom_liftBind_of_not h]
-        exact isChargeBound_abort (charge_onQueries _) rb
-
-/-- A stopped program makes at most `rs u` signing requests to user `u` on every path. -/
-theorem isChargeBound_stopFrom_user (rq rb : ℕ) (rs : Fin n → ℕ) (u : Fin n)
-    (x : IFreeM (Cmds (taggedSpec n T)) X A) :
-    IFreeM.IsChargeBound (stopFrom rq rb rs x) (charge (atUser u)) (rs u) := by
-  induction x using IFreeM.inductionOn generalizing rq rb rs with
-  | pure _ _ => trivial
-  | liftBind _ c k ih =>
-      by_cases h : Fits rq rb rs c
-      · rw [stopFrom_liftBind_of_fits h]
-        exact (IFreeM.isChargeBound_liftBind_iff _ _ _).2 ⟨h.2.2 u, fun b ↦ ih b _ _ _⟩
-      · rw [stopFrom_liftBind_of_not h]
-        exact isChargeBound_abort (charge_onQueries _) (rs u)
+      rw [stopFrom]
+      split_ifs with h
+      · refine ⟨(IFreeM.isChargeBound_liftBind_iff _ _ _).2 ⟨h.1, fun b ↦ ?_⟩,
+          (IFreeM.isChargeBound_liftBind_iff _ _ _).2 ⟨h.2, fun b ↦ ?_⟩, fun b ↦ ?_⟩
+        · exact (ih b _ _ _).1
+        · exact (ih b _ _ _).2.1
+        · exact (ih b _ _ _).2.2
+      · exact ⟨isChargeBound_abort (charge_onQueries _) rq,
+          isChargeBound_abort (charge_onQueries _) rb, fun b ↦ b.down.elim⟩
 
 /-- Stopping changes nothing in a program bounded on every path. -/
-theorem stopFrom_eq_self {x : IFreeM (Cmds (taggedSpec n T)) X A} {rq rb : ℕ} {rs : Fin n → ℕ}
-    (hq : IFreeM.IsChargeBound x (charge direct) rq)
-    (hb : IFreeM.IsChargeBound x (charge signing) rb)
-    (hs : ∀ u, IFreeM.IsChargeBound x (charge (atUser u)) (rs u)) :
-    stopFrom rq rb rs x = x := by
-  induction x using IFreeM.inductionOn generalizing rq rb rs with
-  | pure _ _ => rfl
+theorem stopFrom_eq_self {x : QComp (taggedSpec n T) A U (Forgery n)} {rq rb s : ℕ}
+    {used : Fin n → ℕ} (hq : IFreeM.IsChargeBound x (charge direct) rq)
+    (hb : IFreeM.IsChargeBound x (charge signing) rb) (hs : TargetBound s used x) :
+    stopFrom rq rb s used x = x := by
+  induction x using IFreeM.inductionOn generalizing rq rb used with
+  | pure _ l => rw [stopFrom, ite_eq_left (show used l.2.1 ≤ s from hs)]
   | liftBind _ c k ih =>
       replace hq := (IFreeM.isChargeBound_liftBind_iff _ _ _).1 hq
       replace hb := (IFreeM.isChargeBound_liftBind_iff _ _ _).1 hb
-      replace hs := fun u ↦ (IFreeM.isChargeBound_liftBind_iff _ _ _).1 (hs u)
-      rw [stopFrom_liftBind_of_fits ⟨hq.1, hb.1, fun u ↦ (hs u).1⟩]
-      exact congrArg (IFreeM.liftBind c)
-        (funext fun b ↦ ih b (hq.2 b) (hb.2 b) fun u ↦ (hs u).2 b)
+      rw [stopFrom, ite_eq_left ⟨hq.1, hb.1⟩]
+      exact congrArg (IFreeM.liftBind c) (funext fun b ↦ ih b (hq.2 b) (hb.2 b) (hs b))
 
 end
 
 variable {P : ℕ} {I : Type} {R : I → QReg}
 
-/-- The stopped adversary is bounded by `q` rounds, `B` signing requests and `s` per user on
-every path. -/
-theorem bounded_stop (q B s : ℕ) (a : Adversary n P R) : Bounded (stop q B s a) q B s := fun pk ↦
-  ⟨isChargeBound_stopFrom_direct q B _ (a pk), isChargeBound_stopFrom_signing q B _ (a pk),
-    fun u ↦ isChargeBound_stopFrom_user q B (fun _ ↦ s) u (a pk)⟩
+/-- The stopped adversary is bounded by `q` rounds, `B` signing requests overall and `s` requests
+for the user selected at each returning leaf. -/
+theorem bounded_stop (q B s : ℕ) (a : Adversary n P R) : Bounded (stop q B s a) q B s :=
+  fun pk ↦ bounded_stopFrom q B s 0 (a pk)
 
 /-- Stopping a bounded adversary changes nothing. -/
 theorem stop_eq_of_bounded {q B s : ℕ} {a : Adversary n P R} (ha : Bounded a q B s) :
@@ -169,18 +119,7 @@ theorem stop_eq_of_bounded {q B s : ℕ} {a : Adversary n P R} (ha : Bounded a q
 
 /-! ## Logging -/
 
-theorem logSigns_stopFrom {X Y : QReg → Type} (leaf : ∀ u, X u → Log n → Y u) {A : QReg}
-    (x : IFreeM (Cmds (taggedSpec n T)) X A) (rq rb : ℕ) (rs : Fin n → ℕ) (log : Log n) :
-    logSigns leaf (stopFrom rq rb rs x) log = stopFrom rq rb rs (logSigns leaf x log) := by
-  induction x using IFreeM.inductionOn generalizing rq rb rs log with
-  | pure _ _ => rfl
-  | liftBind _ c k ih =>
-      change _ = stopFrom rq rb rs (.liftBind c fun b ↦ logSigns leaf (k b) (logAfter c b log))
-      by_cases h : Fits rq rb rs c
-      · rw [stopFrom_liftBind_of_fits h, stopFrom_liftBind_of_fits h]
-        exact congrArg (IFreeM.liftBind c) (funext fun b ↦ ih b _ _ _ _)
-      · rw [stopFrom_liftBind_of_not h, stopFrom_liftBind_of_not h]
-        exact congrArg (IFreeM.liftBind _) (funext fun b ↦ b.down.elim)
+
 
 /-- The failing program logs nothing. -/
 theorem logSigns_abort {X Y : QReg → Type} (leaf : ∀ u, X u → Log n → Y u) {A : QReg}
@@ -188,14 +127,7 @@ theorem logSigns_abort {X Y : QReg → Type} (leaf : ∀ u, X u → Log n → Y 
     logSigns leaf (abort (spec := taggedSpec n T) (X := X) (A := A)) log = abort :=
   congrArg (IFreeM.liftBind _) (funext fun b ↦ b.down.elim)
 
-/-- Logging commutes with stopping. -/
-theorem logged_stopFrom {A B : QReg} {α : Type} (x : QComp (taggedSpec n T) A B α) (rq rb : ℕ)
-    (rs : Fin n → ℕ) : logged (stopFrom rq rb rs x) = stopFrom rq rb rs (logged x) :=
-  logSigns_stopFrom _ x rq rb rs []
 
-theorem logged_stop (q B s : ℕ) (a : TaggedAdversary n T) (pk : Fin n → PK) :
-    logged (stop q B s a pk) = stopFrom q B (fun _ ↦ s) (logged (a pk)) :=
-  logged_stopFrom (a pk) q B _
 
 theorem length_logAfter {A : QReg} (c : (Cmds (taggedSpec n T)).A A)
     (b : (Cmds (taggedSpec n T)).B A c) (log : Log n) :
@@ -239,25 +171,7 @@ abbrev logLeaf (u : QReg) (l : QuantumComp₂.Leaf B α u) (log : Log n) :
     QuantumComp₂.Leaf B (α × Log n) u :=
   ⟨l.1, (l.2, log)⟩
 
-/-- The totals and the per-user log counts of `countFrom` start at the prefix: a leaf with a
-coordinate below its prefix has no weight. -/
-theorem branch_run_countFrom_logSigns_of_not_le {A : QReg}
-    (x : IFreeM (Cmds (taggedSpec n T)) (QuantumComp₂.Leaf B α) A) (log : Log n) (d b : ℕ)
-    (p : Σ u, QuantumComp₂.Leaf B ((α × Log n) × ℕ × ℕ) u)
-    (hp : ¬ (d ≤ p.2.2.2.1 ∧ b ≤ p.2.2.2.2 ∧ ∀ u, logCount u log ≤ logCount u p.2.2.1.2)) :
-    (Rt.run .instruments (countFrom (charge direct) (charge signing) countLeaf
-      (logSigns logLeaf x log) (d, b))).branch p = 0 := by
-  induction x using IFreeM.inductionOn generalizing log d b with
-  | pure _ l =>
-      refine DSubInstrument.branch_ret_of_ne _ fun h ↦ hp ?_
-      subst h
-      exact ⟨le_rfl, le_rfl, fun _ ↦ le_rfl⟩
-  | liftBind _ c k ih =>
-      refine branch_run_liftBind_eq_zero Rt c _ p fun r ↦ ih r _ _ _ fun h ↦ hp ?_
-      refine ⟨by omega, by omega, fun u ↦ ?_⟩
-      have h1 := h.2.2 u
-      have h2 := logCount_logAfter u c r log
-      omega
+
 
 /-- The signing count grows with the log along every path. -/
 theorem branch_run_countFrom_logSigns_length {A : QReg}
@@ -277,56 +191,56 @@ theorem branch_run_countFrom_logSigns_length {A : QReg}
         dsimp only at e
         omega)
 
-/-- **Stopping restricts the counted logged run.** Logged from `log` and counted from `(d, b)`,
-the branch of the stopped program at a leaf is that of the original program when the leaf has at
-most `d + rq` direct rounds, `b + rb` signing requests and, for every user `u`, at most
-`logCount u log + rs u` entries for `u`, and zero otherwise. -/
+/-- **Stopping restricts the counted logged run.** From prefix `log` and totals `(d, b)`, keep
+exactly the leaves with at most `d + rq` direct rounds, `b + rb` signing requests and `s` requests
+to the selected user in the full log. -/
 theorem branch_run_countFrom_stopFrom {A : QReg}
-    (x : IFreeM (Cmds (taggedSpec n T)) (QuantumComp₂.Leaf B α) A) (log : Log n)
-    (d b rq rb : ℕ) (rs : Fin n → ℕ) (p : Σ u, QuantumComp₂.Leaf B ((α × Log n) × ℕ × ℕ) u) :
+    (x : QComp (taggedSpec n T) A U (Forgery n)) (log : Log n) (d b rq rb s : ℕ)
+    (p : Σ u, QuantumComp₂.Leaf U (GameResult n) u) :
     (Rt.run .instruments (countFrom (charge direct) (charge signing) countLeaf
-      (logSigns logLeaf (stopFrom rq rb rs x) log) (d, b))).branch p =
-      if p.2.2.2.1 ≤ d + rq ∧ p.2.2.2.2 ≤ b + rb ∧
-          ∀ u, logCount u p.2.2.1.2 ≤ logCount u log + rs u then
+      (logSigns logLeaf (stopFrom rq rb s (fun u ↦ logCount u log) x) log) (d, b))).branch p =
+      if directCount p.2.2 ≤ d + rq ∧ signCount p.2.2 ≤ b + rb ∧
+          userCount p.2.2.1.1.1 p.2.2 ≤ s then
         (Rt.run .instruments (countFrom (charge direct) (charge signing) countLeaf
           (logSigns logLeaf x log) (d, b))).branch p
       else 0 := by
-  induction x using IFreeM.inductionOn generalizing log d b rq rb rs with
+  induction x using IFreeM.inductionOn generalizing log d b rq rb with
   | pure _ l =>
-      split_ifs with hp
-      · rfl
-      · refine DSubInstrument.branch_ret_of_ne _ fun h ↦ hp ?_
-        subst h
-        exact ⟨Nat.le_add_right _ _, Nat.le_add_right _ _, fun _ ↦ Nat.le_add_right _ _⟩
-  | liftBind _ c k ih =>
-      by_cases hc : Fits rq rb rs c
-      · rw [stopFrom_liftBind_of_fits hc]
-        have hiff : ∀ r, (p.2.2.2.1 ≤ d + charge direct _ c + (rq - charge direct _ c) ∧
-            p.2.2.2.2 ≤ b + charge signing _ c + (rb - charge signing _ c) ∧
-            ∀ u, logCount u p.2.2.1.2 ≤
-              logCount u (logAfter c r log) + (rs u - charge (atUser u) _ c)) ↔
-            (p.2.2.2.1 ≤ d + rq ∧ p.2.2.2.2 ≤ b + rb ∧
-              ∀ u, logCount u p.2.2.1.2 ≤ logCount u log + rs u) := fun r ↦ by
-          refine and_congr (by have := hc.1; omega) (and_congr (by have := hc.2.1; omega)
-            (forall_congr' fun u ↦ ?_))
-          have h1 := logCount_logAfter u c r log
-          have h2 := hc.2.2 u
-          omega
+      rw [stopFrom]
+      by_cases ht : logCount l.2.1 log ≤ s
+      · rw [ite_eq_left ht]
         split_ifs with hp
-        · exact branch_run_liftBind_congr Rt c _ _ p fun r ↦
-            (ih r _ _ _ _ _ _).trans (ite_eq_left ((hiff r).2 hp))
-        · exact branch_run_liftBind_eq_zero Rt c _ p fun r ↦
-            (ih r _ _ _ _ _ _).trans (ite_eq_right fun h ↦ hp ((hiff r).1 h))
-      · rw [stopFrom_liftBind_of_not hc, logSigns_abort]
+        · rfl
+        · refine DSubInstrument.branch_ret_of_ne _ fun h ↦ hp ?_
+          subst h
+          exact ⟨Nat.le_add_right _ _, Nat.le_add_right _ _, ht⟩
+      · rw [ite_eq_right ht, logSigns_abort]
         refine (branch_run_countFrom_abort Rt countLeaf (d, b) p).trans ?_
         split_ifs with hp
-        · refine (branch_run_liftBind_eq_zero Rt c _ p fun r ↦
-            branch_run_countFrom_logSigns_of_not_le Rt _ _ _ _ p fun h ↦ hc ?_).symm
-          refine ⟨by omega, by omega, fun u ↦ ?_⟩
-          have h1 := h.2.2 u
-          have h2 := hp.2.2 u
-          have h3 := logCount_logAfter u c r log
-          omega
+        · symm
+          refine DSubInstrument.branch_ret_of_ne _ fun h ↦ ht ?_
+          subst h
+          exact hp.2.2
+        · rfl
+  | liftBind _ c k ih =>
+      rw [stopFrom]
+      by_cases hc : charge direct _ c ≤ rq ∧ charge signing _ c ≤ rb
+      · rw [ite_eq_left hc]
+        have step := fun r ↦ ih r (logAfter c r log) (d + charge direct _ c)
+          (b + charge signing _ c) (rq - charge direct _ c) (rb - charge signing _ c)
+        simp only [logCount_logAfter, Nat.add_assoc, Nat.add_sub_of_le hc.1,
+          Nat.add_sub_of_le hc.2] at step
+        split_ifs with hp
+        · exact branch_run_liftBind_congr Rt c _ _ p fun r ↦ (step r).trans (ite_eq_left hp)
+        · exact branch_run_liftBind_eq_zero Rt c _ p fun r ↦ (step r).trans (ite_eq_right hp)
+      · rw [ite_eq_right hc, logSigns_abort]
+        refine (branch_run_countFrom_abort Rt countLeaf (d, b) p).trans ?_
+        split_ifs with hp
+        · exact (branch_run_liftBind_eq_zero Rt c _ p fun _ ↦
+            branch_run_countFrom_of_not_le Rt _ _ p (by
+              unfold directCount signCount at hp
+              dsimp only
+              omega)).symm
         · rfl
 
 end

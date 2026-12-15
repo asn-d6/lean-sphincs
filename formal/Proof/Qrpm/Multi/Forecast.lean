@@ -11,7 +11,7 @@ public import Proof.Qrpm.Parallel.Arithmetic
 # The surviving bank and judge amplitude of both forecasts
 
 At zero initial bank the metered induction leaves
-`(verify + q c) √(rate wt) + (fixed + t fee) √wt` (`metered_initial`). With the terminal verifier
+`(verify + q c) √(rate wt) + (fixed + t fee) √wt`. With the terminal verifier
 coefficient `4096`, the whole-macro layer coefficient `c = 6 √P`, the fixed terminal amplitude
 `2^-42`, a per-attempt fee at most `φ` and an initial rate at most `6 (u + d + 2^-168)`, this is
 `bankAmp P q t d φ · √wt` with
@@ -22,7 +22,7 @@ coefficient `4096`, the whole-macro layer coefficient `c = 6 √P`, the fixed te
 
 For the forecast-averaged metered books at an empty journal the initial rate is the completion
 average of the rate, of the pooled tapes at the residual total `t = min B (n s)`
-(`d = streamPrice t`) or of the separate tapes at `fun _ => s` (`d = coverMax`): an expectation of
+(`d = streamPrice t`) or of the separate tapes at `fun _ => s + 1` (`d = coverMax`): an expectation of
 a maximum, not a maximum of expectations. Both analyses run on the **same** valuation and the
 minimum is taken after both full inequalities (`forecast_bankAmp`); for a profile it is the
 forecast price `d★ = forecastPrice p n B` (`profile_bankAmp`).
@@ -95,9 +95,9 @@ theorem pooled_startRate (hr : ∀ d, rt d ≤ freshRate x d) {g : H} (h0 : seen
   gcongr
   exact pooled_start _
 
-/-- The initial separate rate at the residual vector `fun _ => s`. -/
+/-- The initial separate rate at the residual vector `fun _ => s + 1`. -/
 theorem separate_startRate (hr : ∀ d, rt d ≤ freshRate x d) {g : H} (h0 : seen g = 0) (s : ℕ) :
-    tapeRate (Tapes.separate n View) separateRes seen rt g (fun _ ↦ s) ≤
+    tapeRate (Tapes.separate n View) separateRes seen rt g (fun _ ↦ s + 1) ≤
       6 * (x + MultiUser.Cover.coverMax
         (MultiUser.Fors.Covers (k := forsTrees) (a := forsHeight)) totalHeight subtreeHeight n s) := by
   unfold tapeRate
@@ -127,9 +127,9 @@ variable {H : Type} {seen : H → Fin n → Multiset View}
 theorem pooled_bankAmp (hv : Unfolds val layer iss)
     (rules : MeterRules val layer iss
       (meterTape (Tapes.pooled n View) pooledRes seen ev rt valid verify fixed fee)
-      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) pooledCost)
+      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) pooledCost (fun _ _ ↦ True) (fun cap _ ↦ 0 < cap ()))
     (hr : ∀ d, rt d ≤ freshRate rateFloor d) (hver : verify ≤ 4096) (hfix : fixed ≤ (2 ^ 42)⁻¹)
-    (hfee : fee ≤ φ) {a : Adversary n P R} {q B s : ℕ} (ha : Bounded a q B s) (pk : Fin n → PK)
+    (hfee : fee ≤ φ) {a : Adversary n P R} {q B s : ℕ} (ha : Capped a q B s) (pk : Fin n → PK)
     (g : H) (cl : C) (ρ : SubState (U × D))
     (hi : valid g cl q (min B (n*s)) (fun _ ↦ min B (n*s)) ρ)
     (h0 : tapeBank (Tapes.pooled n View) pooledRes seen ev g (fun _ ↦ min B (n*s)) ρ = 0)
@@ -149,15 +149,15 @@ variable {H : Type} {seen : H → Fin n → Multiset View}
   {valid : ∀ {A : QReg}, H → C → ℕ → ℕ → (Fin n → ℕ) → SubState (A × D) → Prop}
   {verify fixed fee : ℝ≥0∞}
 
-/-- **The separate forecast** at the residual vector `fun _ => s`, metered at `t = min B (n s)`. -/
+/-- **The separate forecast** at the residual vector `fun _ => s + 1`, metered at `t = min B (n s)`. -/
 theorem separate_bankAmp (hv : Unfolds val layer iss)
     (rules : MeterRules val layer iss
       (meterTape (Tapes.separate n View) separateRes seen ev rt valid verify fixed fee)
-      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) separateCost)
+      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) separateCost (fun cap u ↦ 0 < cap u) (fun _ _ ↦ True))
     (hr : ∀ d, rt d ≤ freshRate rateFloor d) (hver : verify ≤ 4096) (hfix : fixed ≤ (2 ^ 42)⁻¹)
-    (hfee : fee ≤ φ) {a : Adversary n P R} {q B s : ℕ} (ha : Bounded a q B s) (pk : Fin n → PK)
-    (g : H) (cl : C) (ρ : SubState (U × D)) (hi : valid g cl q (min B (n*s)) (fun _ ↦ s) ρ)
-    (h0 : tapeBank (Tapes.separate n View) separateRes seen ev g (fun _ ↦ s) ρ = 0)
+    (hfee : fee ≤ φ) {a : Adversary n P R} {q B s : ℕ} (ha : Capped a q B s) (pk : Fin n → PK)
+    (g : H) (cl : C) (ρ : SubState (U × D)) (hi : valid g cl q (min B (n*s)) (fun _ ↦ s + 1) ρ)
+    (h0 : tapeBank (Tapes.separate n View) separateRes seen ev g (fun _ ↦ s + 1) ρ = 0)
     (hseen : seen g = 0) :
     val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤
       bankAmp P q (min B (n*s)) (MultiUser.Cover.coverMax
@@ -183,19 +183,19 @@ prices. -/
 theorem forecast_bankAmp (hv : Unfolds val layer iss)
     (rules : MeterRules val layer iss
       (meterTape (Tapes.pooled n View) pooledRes seen ev rt valid verify fixed fee)
-      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) pooledCost)
+      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) pooledCost (fun _ _ ↦ True) (fun cap _ ↦ 0 < cap ()))
     (rules' : MeterRules val layer iss
       (meterTape (Tapes.separate n View) separateRes seen' ev' rt' valid' verify' fixed' fee')
-      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) separateCost)
+      (6 * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)) separateCost (fun cap u ↦ 0 < cap u) (fun _ _ ↦ True))
     (hr : ∀ d, rt d ≤ freshRate rateFloor d) (hr' : ∀ d, rt' d ≤ freshRate rateFloor d)
     (hver : verify ≤ 4096) (hfix : fixed ≤ (2 ^ 42)⁻¹) (hfee : fee ≤ φ)
     (hver' : verify' ≤ 4096) (hfix' : fixed' ≤ (2 ^ 42)⁻¹) (hfee' : fee' ≤ φ)
-    {a : Adversary n P R} {q B s : ℕ} (ha : Bounded a q B s) (pk : Fin n → PK) (g : H) (g' : H')
+    {a : Adversary n P R} {q B s : ℕ} (ha : Capped a q B s) (pk : Fin n → PK) (g : H) (g' : H')
     (cl : C) (ρ : SubState (U × D))
     (hi : valid g cl q (min B (n*s)) (fun _ ↦ min B (n*s)) ρ)
     (h0 : tapeBank (Tapes.pooled n View) pooledRes seen ev g (fun _ ↦ min B (n*s)) ρ = 0)
-    (hseen : seen g = 0) (hi' : valid' g' cl q (min B (n*s)) (fun _ ↦ s) ρ)
-    (h0' : tapeBank (Tapes.separate n View) separateRes seen' ev' g' (fun _ ↦ s) ρ = 0)
+    (hseen : seen g = 0) (hi' : valid' g' cl q (min B (n*s)) (fun _ ↦ s + 1) ρ)
+    (h0' : tapeBank (Tapes.separate n View) separateRes seen' ev' g' (fun _ ↦ s + 1) ρ = 0)
     (hseen' : seen' g' = 0) :
     val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤
       bankAmp P q (min B (n*s)) (min (streamPrice (min B (n*s)))

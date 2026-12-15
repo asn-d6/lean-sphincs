@@ -92,7 +92,7 @@ def priceDen : Profile → Policy → Fin 4 → ℕ
 theorem priceDen_ne_zero (p : Profile) (l : Policy) (k : Fin 4) : priceDen p l k ≠ 0 := by
   cases p <;> cases l <;> simp [priceDen]
 
-/-- The price of a row: `d₁` for the shared cap, the `2^ν` tier for per-user caps. -/
+/-- The price of a row: `d₁` for the shared cap, the `2^ν` tier for the `n * s` total cap. -/
 noncomputable def rowPrice (p : Profile) (l : Policy) (k : Fin 4) : ℝ≥0∞ :=
   frac (priceNum p l k) (priceDen p l k)
 

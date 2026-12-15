@@ -26,9 +26,10 @@ instrument is kept.
 * Charges: `k` direct calls per block send a direct budget `q` to `k * q`
   (`isChargeBound_compile_direct`); every charge that ignores direct calls and does not grow on
   signing requests is preserved (`isChargeBound_compile_sign`), in particular the total
-  signing count and each per-user count. Hence `(q, B, s)` goes to `(k * q, B, s)`
+  signing count. The selected user and its signing count are preserved at each returning leaf
+  (`Compile.targetBound_translate`). Hence `(q, B, s)` goes to `(k * q, B, s)`
   (`taggedBounded_compile`, `bounded_compile`).
-* `TaggedBounded`, `taggedWin` and `TaggedSecure` are the all-path budgets, raw sampled winning
+* `TaggedBounded`, `taggedWin` and `TaggedSecure` are the path and target budgets, raw sampled winning
   mass and bounded security notion for an arbitrary direct register family; at the parallel
   boundary they are `Bounded` and `sampledWin` (`bounded_iff_taggedBounded`,
   `sampledWin_eq_taggedWin`), and `TaggedSecure` is the counted `Secure` through stopping
@@ -57,15 +58,15 @@ variable {T : J → QReg}
 def TaggedBounded (a : TaggedAdversary n T) (q B s : ℕ) : Prop := ∀ pk,
   IFreeM.IsChargeBound (a pk) (charge direct) q ∧
   IFreeM.IsChargeBound (a pk) (charge signing) B ∧
-  ∀ u, IFreeM.IsChargeBound (a pk) (charge (atUser u)) s
+  TargetBound s 0 (a pk)
 
 /-- `sampledWin`, for an arbitrary family of direct registers. -/
 noncomputable def taggedWin (μ : Distribution Ω) (O : Ω → QuantumRuntime (directSpec T))
     (h : Ω → Honest n) (a : TaggedAdversary n T) : ℝ≥0∞ :=
   ∑' w, μ.val w * winOf (O w) (h w) a
 
-/-- Bounded security for an arbitrary family of direct registers: every adversary bounded on all
-paths. -/
+/-- Bounded security for an arbitrary family of direct registers: depth and total on all paths,
+individual cap only for the user selected at a returning leaf. -/
 def TaggedSecure (n : ℕ) (T : J → QReg) (μ : Distribution Ω)
     (O : Ω → QuantumRuntime (directSpec T)) (h : Ω → Honest n) (B s : ℕ)
     (bound : ℕ → ℝ≥0∞) : Prop :=
@@ -160,6 +161,17 @@ theorem logSigns_embed_bind {X Y Z : QReg → Type} (leaf : ∀ u, Y u → Log n
   | primBind _ o k ih => exact congrArg (IFreeM.liftBind _) (funext fun b ↦ ih b.down)
   | queryBind _ i E ℓ k ih => exact congrArg (IFreeM.liftBind _) (funext fun b ↦ ih b.down)
 
+/-- An embedded program passes all signing counts unchanged to its continuations. -/
+theorem targetBound_embed_bind {X : QReg → Type} {A : QReg} {s : ℕ} {used : Fin n → ℕ}
+    (y : QuantumComp LocalSig.instruments.{0} (directSpec T) X A)
+    (g : ∀ t, X t → QComp (taggedSpec n T) t U (Forgery n))
+    (hg : ∀ t z, TargetBound s used (g t z)) :
+    TargetBound s used ((embed y).bind g) := by
+  induction y using QuantumComp.inductionOn with
+  | pure _ x => exact hg _ x
+  | primBind _ o k ih => exact fun b ↦ ih b.down
+  | queryBind _ i E ℓ k ih => exact fun b ↦ ih b.down
+
 /-- An embedded program with at most `m` calls makes at most `m` direct calls. -/
 theorem isChargeBound_embed_direct {A : QReg}
     {x : QuantumComp LocalSig.instruments.{u} (directSpec T) X A} {m : ℕ}
@@ -227,6 +239,13 @@ noncomputable def translate {X : QReg → Type} {A : QReg}
     QuantumComp LocalSig.instruments.{0} (taggedSpec n R') X A :=
   IFreeM.substitute (subst c) x
 
+private theorem tree_bind {X : QReg → Type} (i : I) {A : QReg} (E : QReg) (ℓ : A ≃ R i × E)
+    (g : ∀ t, {_b : ULift.{0} Unit // QReg.of (R i × E) = t} →
+      QuantumComp LocalSig.instruments.{0} (taggedSpec n R') X t) :
+    QuantumComp.bind (tree c i E ℓ) g =
+      QuantumComp.bind (block c i E ℓ) fun t l ↦ g t ⟨⟨()⟩, l.1.symm⟩ :=
+  QuantumComp.bind_assoc _ _ _
+
 /-- Running the program that replaces a direct call, then a continuation. -/
 theorem run_tree_bind (O : QuantumRuntime (directSpec R')) (sign : Fin n → Req → Resp)
     {X : QReg → Type} (i : I) {A : QReg} (E : QReg) (ℓ : A ≃ R i × E)
@@ -235,10 +254,7 @@ theorem run_tree_bind (O : QuantumRuntime (directSpec R')) (sign : Fin n → Req
     (runtimeOf O sign).run .instruments (QuantumComp.bind (tree c i E ℓ) g) =
       DSubInstrument.bind ((c.oracle O).queryStep i E ℓ) fun _ ↦
         (runtimeOf O sign).run .instruments (g _ ⟨⟨()⟩, rfl⟩) := by
-  have e : QuantumComp.bind (tree c i E ℓ) g =
-      QuantumComp.bind (block c i E ℓ) fun t l ↦ g t ⟨⟨()⟩, l.1.symm⟩ :=
-    QuantumComp.bind_assoc _ _ _
-  rw [e]
+  rw [tree_bind]
   refine (run_bind_leaf _ _ _ _).trans (congrArg (fun d ↦ DSubInstrument.bind d _) ?_)
   exact (run₂_embed O sign _ _).trans (run₂_frameBlock O (c.blk i) E ℓ)
 
@@ -277,14 +293,9 @@ theorem logSigns_tree_bind {X Y : QReg → Type} (leaf : ∀ u, X u → Log n �
       QuantumComp LocalSig.instruments.{0} (taggedSpec n R') X t) (log : Log n) :
     logSigns leaf (QuantumComp.bind (tree c i E ℓ) g) log =
       QuantumComp.bind (tree c i E ℓ) fun t z ↦ logSigns leaf (g t z) log := by
-  have e : ∀ {Z : QReg → Type} (g' : ∀ t, {_b : ULift.{0} Unit // QReg.of (R i × E) = t} →
-      QuantumComp LocalSig.instruments.{0} (taggedSpec n R') Z t),
-      QuantumComp.bind (tree c i E ℓ) g' =
-        QuantumComp.bind (block c i E ℓ) fun t l ↦ g' t ⟨⟨()⟩, l.1.symm⟩ :=
-    fun _ ↦ QuantumComp.bind_assoc _ _ _
-  rw [e]
+  rw [tree_bind]
   exact (logSigns_embed_bind leaf (frameBlock (c.blk i) E ℓ) _ log).trans
-    (e fun t z ↦ logSigns leaf (g t z) log).symm
+    (tree_bind c i E ℓ fun t z ↦ logSigns leaf (g t z) log).symm
 
 /-- Compilation commutes with logging the tagged signing requests. -/
 theorem logSigns_translate {X Y : QReg → Type} (leaf : ∀ u, X u → Log n → Y u) {A : QReg}
@@ -306,6 +317,33 @@ theorem logSigns_translate {X Y : QReg → Type} (leaf : ∀ u, X u → Log n �
 theorem logged_translate {A B : QReg} {α : Type}
     (x : QComp (taggedSpec n R) A B α) : logged (translate c x) = translate c (logged x) :=
   logSigns_translate c _ x []
+
+/-- A direct block hands control back without changing the target's signing count. -/
+theorem targetBound_tree_bind {s : ℕ} {used : Fin n → ℕ} (i : I) {A : QReg}
+    (E : QReg) (ℓ : A ≃ R i × E)
+    (g : ∀ t, {_b : ULift.{0} Unit // QReg.of (R i × E) = t} →
+      QComp (taggedSpec n R') t U (Forgery n))
+    (hg : TargetBound s used (g _ ⟨⟨()⟩, rfl⟩)) :
+    TargetBound s used (QuantumComp.bind (tree c i E ℓ) g) := by
+  rw [tree_bind c i E ℓ g]
+  refine targetBound_embed_bind (frameBlock (c.blk i) E ℓ) _ ?_
+  rintro t ⟨h, _⟩
+  subst h
+  exact hg
+
+/-- Compilation preserves the signing cap on the user selected at each returning leaf. -/
+theorem targetBound_translate {A : QReg} {s : ℕ} {used : Fin n → ℕ}
+    {x : QComp (taggedSpec n R) A U (Forgery n)} (h : TargetBound s used x) :
+    TargetBound s used (translate c x) := by
+  induction x using QuantumComp.inductionOn generalizing used with
+  | pure _ _ => exact h
+  | primBind _ o k ih => exact fun b ↦ ih b.down (h b)
+  | queryBind _ p E ℓ k ih =>
+    cases p with
+    | sign u m => exact fun b ↦ ih b.down (h b)
+    | direct i =>
+      refine targetBound_tree_bind c i E ℓ _ ?_
+      exact ih () (h ⟨()⟩)
 
 end Compile
 
@@ -384,23 +422,17 @@ theorem isChargeBound_compile_signing {X : QReg → Type} {A : QReg}
     IFreeM.IsChargeBound (Compile.translate c x) (charge signing) B :=
   isChargeBound_compile_sign c signing signing (fun _ ↦ rfl) (fun _ _ ↦ le_rfl) hx
 
-theorem isChargeBound_compile_atUser (u : Fin n) {X : QReg → Type} {A : QReg}
-    {x : QuantumComp LocalSig.instruments.{0} (taggedSpec n R) X A} {s : ℕ}
-    (hx : IFreeM.IsChargeBound x (charge (atUser u)) s) :
-    IFreeM.IsChargeBound (Compile.translate c x) (charge (atUser u)) s :=
-  isChargeBound_compile_sign c (atUser u) (atUser u) (fun _ ↦ rfl) (fun _ _ ↦ le_rfl) hx
-
-/-- **Budgets.** `(q, B, s)` becomes `(k * q, B, s)`: the total and every per-user signing
-count are kept. -/
+/-- **Budgets.** `(q, B, s)` becomes `(k * q, B, s)`: the total and target signing caps
+are kept. -/
 theorem taggedBounded_compile {a : TaggedAdversary n R} {q B s : ℕ}
     (ha : TaggedBounded a q B s) : TaggedBounded (compile c a) (k * q) B s := fun pk ↦
   ⟨isChargeBound_compile_direct c (ha pk).1, isChargeBound_compile_signing c (ha pk).2.1,
-    fun u ↦ isChargeBound_compile_atUser c u ((ha pk).2.2 u)⟩
+    Compile.targetBound_translate c (ha pk).2.2⟩
 
 /-! ## Security -/
 
 /-- **The generic reduction.** Security against the target oracles at `k * q` direct calls gives
-security against the oracles that the blocks implement at `q`, with the same total and per-user
+security against the oracles that the blocks implement at `q`, with the same total and target
 signing caps. -/
 theorem taggedSecure_of_compile {μ : Distribution Ω}
     {O' : Ω → QuantumRuntime (directSpec R')} {O : Ω → QuantumRuntime (directSpec R)}

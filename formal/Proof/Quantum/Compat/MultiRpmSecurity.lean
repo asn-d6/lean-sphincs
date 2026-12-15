@@ -41,7 +41,7 @@ noncomputable def rpmChoiceWinWithin (p : Profile) (q B s : ℕ)
   sampledWinWithin (uniform (PermWorld n)) (choicePermutations P) (permHonest p) q B s a
 
 /-- At most `q` rounds of `P` classically directed slots, `B` signing requests overall and
-`limit` per user on the winning run. -/
+`limit` requests to the forged user on the winning run. -/
 def QrpmDirectSecure (p : Profile) (n P q B limit : ℕ) (bound : ℝ≥0∞) : Prop :=
   ∀ a : Adversary n P Parallel.Rpm, rpmWinWithin p q B limit a ≤ bound
 

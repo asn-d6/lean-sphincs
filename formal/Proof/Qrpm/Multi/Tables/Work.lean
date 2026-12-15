@@ -10,7 +10,7 @@ public import Proof.Qrpm.Multi.Tables.Boundary
 At depth at most `Multi.tableDepth i`, total work `P q ≤ work p l k mode i` keeps the certified
 curve at `1/2` for every population `0 < n ≤ users k` at its policy cap. At depth `2^40` and up to
 `2^40` users this covers `2^depth40Exp p l mode` queries: `2^108` direct / `2^107` coherent for a
-shared cap, `2^92` / `2^91` (standard) and `2^95` / `2^94` (automated) for per-user caps.
+shared cap, `2^92` / `2^91` (standard) and `2^95` / `2^94` (automated) for the `n * s` total cap.
 -/
 
 namespace leanSphincs.QuantumGame.Multi.Qrpm

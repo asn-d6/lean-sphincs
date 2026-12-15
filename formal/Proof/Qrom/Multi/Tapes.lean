@@ -7,16 +7,16 @@ public import Proof.Quantum.StaticWave.StoppedPay
 /-!
 # Forecast completions over a user vector
 
-A forecast completes the journal disclosures `d : Fin n → Multiset V` of the current state by
+A forecast completes the journal disclosures `d : Fin n → Multiset V` of eligible users by
 appending independent uniform kept views drawn from a finite tape. The residual capacity `r : Res`
-is a classical parameter (a total budget, or one budget per user). It fixes the tape type, and a
-request at user `u` is allowed by `Allows r u` and consumes `step r u`.
+fixes the tape type and the eligible users. A request at `u` is allowed by `Allows r u` and
+changes the residual to `step r u`, even if `u` is no longer eligible as a forgery target.
 
 `Tapes.expect r d Φ` is the finite average of a payoff `Φ` of the completed vector over the tape.
-For monotone payoffs it dominates the current payoff, is monotone in the disclosures, and
-satisfies the one-request law: averaging the disclosure of a stopped search on fresh cells at `u`
-against the next completion is at most the current completion (`Tapes.request`). The only law
-a forecast has to provide is `head`: splitting the next view off the requested stream. Memo hits
+It dominates any quantity bounded by the payoff on every extension of the eligible disclosures.
+For monotone payoffs it is monotone in the disclosures and satisfies the one-request law: averaging
+the disclosure of a stopped search on fresh cells at `u` against the next completion is at most
+the current completion (`Tapes.request`). This follows from the one-view law `head`. Memo hits
 (`Tapes.memo`) and the reserve form (`Tapes.reserve_request`) follow, without a separate proof
 per forecast.
 -/
@@ -35,15 +35,17 @@ structure Tapes (n : ℕ) (V : Type) [Fintype V] where
   Tape : Res → Type
   fintype : ∀ r, Fintype (Tape r)
   nonempty : ∀ r, Nonempty (Tape r)
+  /-- The users whose current disclosures must be retained in the completion. -/
+  Eligible : Res → Fin n → Prop
   /-- The completed disclosures. -/
   complete : (r : Res) → Tape r → (Fin n → Multiset V) → Fin n → Multiset V
-  le_complete : ∀ r t d, d ≤ complete r t d
+  le_complete : ∀ r t d u, Eligible r u → d u ≤ complete r t d u
   complete_mono : ∀ r t, Monotone (complete r t)
   /-- A request at a user is within the residual capacity. -/
   Allows : Res → Fin n → Prop
   /-- The residual capacity after a request, successful, failed or repeated. -/
   step : Res → Fin n → Res
-  /-- The head of the requested stream is one uniform view. -/
+  /-- Disclosing one uniform view and stepping cannot increase the average payoff. -/
   head : ∀ r u, Allows r u → ∀ (d : Fin n → Multiset V) (Φ : (Fin n → Multiset V) → ℝ≥0∞),
     Monotone Φ →
       (avg fun v : V => @avg (Tape (step r u)) (fintype _)
@@ -61,16 +63,10 @@ noncomputable def expect (r : T.Res) (d : Fin n → Multiset V)
     (Φ : (Fin n → Multiset V) → ℝ≥0∞) : ℝ≥0∞ :=
   avg fun t : T.Tape r => Φ (T.complete r t d)
 
-variable [Nonempty V] {T} {r : T.Res} {d d' : Fin n → Multiset V} {Φ Ψ : (Fin n → Multiset V) → ℝ≥0∞}
+variable {T} {r : T.Res} {d d' : Fin n → Multiset V} {Φ Ψ : (Fin n → Multiset V) → ℝ≥0∞}
 
 theorem expect_mono (h : ∀ e, Φ e ≤ Ψ e) : T.expect r d Φ ≤ T.expect r d Ψ :=
   avg_mono fun _ => h _
-
-theorem expect_mono_of_le (h : ∀ e, d ≤ e → Φ e ≤ Ψ e) : T.expect r d Φ ≤ T.expect r d Ψ :=
-  avg_mono fun t => h _ (T.le_complete r t d)
-
-theorem expect_congr (h : ∀ e, d ≤ e → Φ e = Ψ e) : T.expect r d Φ = T.expect r d Ψ :=
-  avg_congr fun t => h _ (T.le_complete r t d)
 
 theorem expect_const (c : ℝ≥0∞) : T.expect r d (fun _ => c) = c := avg_const c
 
@@ -84,10 +80,11 @@ theorem expect_mul_right (c : ℝ≥0∞) : T.expect r d (fun e => Φ e * c) = T
   simp only [mul_comm _ c]
   exact expect_mul c
 
-/-- The current payoff is dominated by the completed one. -/
-theorem le_expect (hΦ : Monotone Φ) : Φ d ≤ T.expect r d Φ := by
-  rw [← expect_const (T := T) (r := r) (d := d) (Φ d)]
-  exact avg_mono fun t => hΦ (T.le_complete r t d)
+/-- It suffices to dominate `x` on extensions of the eligible users' disclosures. -/
+theorem le_expect {x : ℝ≥0∞} (h : ∀ e, (∀ u, T.Eligible r u → d u ≤ e u) → x ≤ Φ e) :
+    x ≤ T.expect r d Φ := by
+  rw [← expect_const (T := T) (r := r) (d := d) x]
+  exact avg_mono fun t => h _ (T.le_complete r t d)
 
 /-- More current disclosures complete to more. -/
 theorem expect_mono_left (hΦ : Monotone Φ) (h : d ≤ d') : T.expect r d Φ ≤ T.expect r d' Φ :=
@@ -106,9 +103,9 @@ theorem expect_ne_top (hΦ : ∀ e, Φ e ≠ ⊤) : T.expect r d Φ ≠ ⊤ := b
 /-- Finite Minkowski on the common completion: a pointwise root bound on completed disclosures
 survives the average. -/
 theorem expect_two {Φ Ψ Θ : (Fin n → Multiset V) → ℝ≥0∞}
-    (h : ∀ e, d ≤ e → Φ e ^ (2⁻¹ : ℝ) ≤ Ψ e ^ (2⁻¹ : ℝ) + Θ e ^ (2⁻¹ : ℝ)) :
+    (h : ∀ e, Φ e ^ (2⁻¹ : ℝ) ≤ Ψ e ^ (2⁻¹ : ℝ) + Θ e ^ (2⁻¹ : ℝ)) :
     T.expect r d Φ ^ (2⁻¹ : ℝ) ≤ T.expect r d Ψ ^ (2⁻¹ : ℝ) + T.expect r d Θ ^ (2⁻¹ : ℝ) :=
-  Compare.avg_two _ _ _ fun t => h _ (T.le_complete r t d)
+  Compare.avg_two _ _ _ fun _ => h _
 
 variable {u : Fin n}
 
@@ -119,6 +116,8 @@ theorem monotone_update (hΦ : Monotone Φ) (r' : T.Res) :
     by_cases hw : w = u
     · subst hw; simpa only [Function.update_self] using h
     · simp only [Function.update_of_ne hw, le_rfl]
+
+variable [Nonempty V]
 
 /-- **Memo hit**: the request consumes capacity and discloses nothing; the unused head is
 discarded by monotonicity. -/

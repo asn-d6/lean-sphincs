@@ -64,7 +64,7 @@ theorem tape_layer (B : H → (Fin n → Multiset V) → Set (Reg X Z S M))
     tapeBank T res seen (massEv B) h cap (layerFlow m₀ i E e ρ) ^ (2⁻¹ : ℝ) ≤
       tapeBank T res seen (massEv B) h cap ρ ^ (2⁻¹ : ℝ) +
         (N : ℝ≥0∞) ^ (2⁻¹ : ℝ) * (tapeRate T res seen r h cap * wt ρ) ^ (2⁻¹ : ℝ) := by
-  refine tapeBank_layer T res seen _ (N : ℝ≥0∞) r fun d _ ↦ ?_
+  refine tapeBank_layer T res seen _ (N : ℝ≥0∞) r fun d ↦ ?_
   let O := directOf (fun _ : Unit ↦ .h) (runtimeR (X := X) (Z := Z) m₀)
   have he := Parallel.layer_matrix (Z := Z) (X := X) O i
     ((spongeHardwired X Z (hwEmpty X Z) m₀).U .h)

@@ -34,7 +34,7 @@ Counting passes through both translations (`OneUser.countFrom_forget`, `OneUser.
 so the counted laws are pushed forward the same way, with the counts unchanged
 (`countLawOf_toParallel`, `countLawOf_ofParallel`). At one user every log entry belongs to the
 unique user, and the signing count is the log length on almost every path, so the in-budget
-winning mass with total cap `B` and per-user cap `s` is the single-key in-budget mass with cap
+winning mass with total cap `B` and target cap `s` is the single-key in-budget mass with cap
 `min B s` (`winWithin_toParallel`, `winWithin_ofParallel`).
 -/
 
@@ -554,7 +554,7 @@ theorem countLawOf_ofParallel (O : QuantumRuntime (directSpec T)) (h : Honest 1)
     hr).trans (SubInstrument.outcomeMeasure_map_eq_map measurable_from_top _ _)
 
 /-- **In-budget winning mass, one user to single key**, against any direct runtime: the total
-cap `B` and the per-user cap `s` are the single cap `min B s`. -/
+cap `B` and the target cap `s` are the single cap `min B s`. -/
 theorem winWithin_toParallel (O : QuantumRuntime (directSpec T)) (h : QuantumGame.Honest)
     (q B s : ℕ) (a : TaggedAdversary 1 T) :
     QuantumGame.winWithin O h q (min B s) (toParallel a) = winWithin O (fun _ ↦ h) q B s a := by
@@ -568,11 +568,8 @@ theorem winWithin_toParallel (O : QuantumRuntime (directSpec T)) (h : QuantumGam
   have hl : (untag z.1.2).length = z.1.2.length := by rw [untag, List.length_map]
   change QuantumGame.wins h (oneOutput z.1) ∧ z.2.1 ≤ q ∧ z.2.2 ≤ B ∧
       (untag z.1.2).length ≤ s ↔
-    wins (fun _ ↦ h) z.1 ∧ z.2.1 ≤ q ∧ z.2.2 ≤ B ∧ ∀ u, userCount u z ≤ s
-  rw [hl, wins_oneOutput]
-  exact and_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl
-    ⟨fun hs u ↦ (userCount_one u z).trans_le hs,
-      fun hs ↦ (userCount_one 0 z).symm.trans_le (hs 0)⟩))
+    wins (fun _ ↦ h) z.1 ∧ z.2.1 ≤ q ∧ z.2.2 ≤ B ∧ userCount z.1.1.1 z ≤ s
+  rw [hl, wins_oneOutput, userCount_one]
 
 /-- **In-budget winning mass, single key to one user**, against any direct runtime. -/
 theorem winWithin_ofParallel (O : QuantumRuntime (directSpec T)) (h : Honest 1) (q B s : ℕ)
@@ -585,14 +582,12 @@ theorem winWithin_ofParallel (O : QuantumRuntime (directSpec T)) (h : Honest 1) 
     MeasureTheory.Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
   refine congrArg _ (Set.ext fun y ↦ ?_)
   have hl : (tagLog (0 : Fin 1) y.1.2).length = y.1.2.length := by rw [tagLog, List.length_map]
-  have hu (u : Fin 1) : userCount u ((tagOutput 0 y.1, y.2) : GameResult 1) = y.1.2.length :=
-    (userCount_one u _).trans hl
+  have hu : userCount 0 ((tagOutput 0 y.1, y.2) : GameResult 1) = y.1.2.length :=
+    (userCount_one 0 _).trans hl
   change wins h (tagOutput 0 y.1) ∧ y.2.1 ≤ q ∧ y.2.2 ≤ B ∧
-      (∀ u, userCount u ((tagOutput 0 y.1, y.2) : GameResult 1) ≤ s) ↔
+      userCount 0 ((tagOutput 0 y.1, y.2) : GameResult 1) ≤ s ↔
     QuantumGame.wins (h 0) y.1 ∧ y.2.1 ≤ q ∧ y.2.2 ≤ B ∧ y.1.2.length ≤ s
-  rw [wins_tagOutput]
-  exact and_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl
-    ⟨fun hs ↦ (hu 0).symm.trans_le (hs 0), fun hs u ↦ (hu u).trans_le hs⟩))
+  rw [wins_tagOutput, hu]
 
 /-- **Equal winning mass, one user to single key**, against any direct runtime. -/
 theorem winOf_toParallel (O : QuantumRuntime (directSpec T)) (h : QuantumGame.Honest)

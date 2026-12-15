@@ -16,7 +16,7 @@ the abstract laws of `Tapes` (domination, memo, one stopped request, reserve for
 rate and to any monotone bank with the same completion.
 
 At entry the journal is empty. The pooled forecast at `b = min B (n s)` starts at
-`6 (x + poolPrice p n B)` (one stream; equal for `0 < n`); the separate forecast at `fun _ => s`
+`6 (x + poolPrice p n B)` (one stream; equal for `0 < n`); the separate forecast at `fun _ => s + 1`
 starts at exactly `6 (x + sepPrice p n)`, the expected maximum over independent streams
 (`coverMax`), not the maximum of expectations.
 -/
@@ -78,12 +78,12 @@ theorem pooled_start_eq (hn : 0 < n) (b : ℕ) :
 
 /-- **Separate start**: the separate forecast of an empty journal is `coverMax`. -/
 theorem separate_start (s : ℕ) :
-    (Tapes.separate n View).expect (fun _ => s) 0 topPrice =
+    (Tapes.separate n View).expect (fun _ => s + 1) 0 topPrice =
       MultiUser.Cover.coverMax (MultiUser.Fors.Covers (k := forsTrees) (a := forsHeight))
         totalHeight subtreeHeight n s := by
-  rw [separate_expect, coverMax_eq]
+  rw [separate_expect, coverMax_eq, Nat.add_sub_cancel]
   unfold sepAvg topPrice
-  simp only [Pi.zero_apply, zero_add]
+  simp only [eligibleViews, Pi.zero_apply, ite_self, zero_add]
 
 end Rates
 
@@ -97,7 +97,7 @@ theorem pooled_start_price (p : Profile) (n B : ℕ) :
   @pooled_start p.params n _
 
 theorem separate_start_price (p : Profile) (n : ℕ) :
-    @Tapes.expect n (@View p.params) _ (@Tapes.separate n (@View p.params) _ _) (fun _ => p.limit) 0
+    @Tapes.expect n (@View p.params) _ (@Tapes.separate n (@View p.params) _ _) (fun _ => p.limit + 1) 0
         (@topPrice p.params n) = sepPrice p n := by
   cases p
   · exact @separate_start standardUsersKey n _
@@ -111,9 +111,9 @@ theorem pooled_start_rate (p : Profile) (n B : ℕ) (x : ℝ≥0∞) :
   gcongr
   exact pooled_start_price p n B
 
-/-- **Separate starting rate** at the residual vector `fun _ => s`. -/
+/-- **Separate starting rate** at the residual vector `fun _ => s + 1`. -/
 theorem separate_start_rate (p : Profile) (n : ℕ) (x : ℝ≥0∞) :
-    @Tapes.expect n (@View p.params) _ (@Tapes.separate n (@View p.params) _ _) (fun _ => p.limit) 0
+    @Tapes.expect n (@View p.params) _ (@Tapes.separate n (@View p.params) _ _) (fun _ => p.limit + 1) 0
         (@freshRate p.params n x) = 6 * (x + sepPrice p n) := by
   rw [@expect_freshRate p.params, separate_start_price]
 

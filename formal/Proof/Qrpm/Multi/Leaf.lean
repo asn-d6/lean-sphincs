@@ -408,7 +408,7 @@ variable (π p A w t)
 
 open scoped Classical in
 /-- **The terminal leaf of the joint journal is held** in the joint short event of the journals'
-disclosures `bookBad7ₙ … j (fun i ↦ (j i).seen)` at the global start register, or the global
+disclosures at the forged user alone, at the global start register, or the global
 contact: on a jointly usable world (every user prepared, the joint forest separated) with the
 global structural layer enabled and no surrogate coordinate hit of any user, for journals fitting
 the tagged log and memo slice by slice and saved with the one global list of calls `L`. -/
@@ -420,12 +420,14 @@ theorem leaf_heldₙ (hU : UsableAll π p A (@table p.params n w) (@ys p.params 
         (ys w i))
     {j : Fin n → @StaticWave.Journal p.params} {mo : Keyed.Memo (Keyed.Key n)}
     {L : List Trial.Call} (o : Multi.Output n)
+    (d : Fin n → Multiset (@ForsPrice.View p.params))
+    (hd : d o.1.1 = (@Shared.seenₙ p.params n j) o.1.1)
     (hfit : FitsJ π p A (@table p.params n w) (@ys p.params n w) t j o.2 mo)
     (hsaved : SavedJ π p A (@table p.params n w) (@ys p.params n w) (@fs p.params n w) j L) :
     letI := p.params
     Held (T := recSpec (@Coord p.params n) (Fin n → M))
       (LeafGoodD (bookBad7ₙ (M := Finset (@Coord p.params n) × (Fin n → M)) π p A
-          (@table p.params n w) (@ys p.params n w) (startₙ π p A w t) t j (fun i ↦ (j i).seen) ∪
+          (@table p.params n w) (@ys p.params n w) (startₙ π p A w t) t j d ∪
           contactₙ π p A w)
         (fun Wm ↦ SafeJ π p A (@table p.params n w) (@ys p.params n w) (@fs p.params n w) (batchesJ j) Wm.1)
         (leafIₙ (M := M) π p A w t j L) Shared.Won 920 920 920)
@@ -494,15 +496,15 @@ theorem leaf_heldₙ (hU : UsableAll π p A (@table p.params n w) (@ys p.params 
       (fun _ _ ↦ covAt p A (table w) (ys w) (fun i ↦ Book.visited p (j i)) i) (j i).seen
       (hwView (hwOff Fi s.2.1) s.1) s.2.2 →
       s ∈ bookBad7ₙ (M := Finset (Coord n) × (Fin n → M)) π p A (table w) (ys w)
-        (startₙ π p A w (h, k, k')) (h, k, k') j (fun i ↦ (j i).seen) := by
+        (startₙ π p A w (h, k, k')) (h, k, k') j d := by
     intro hh
     unfold ShadowHit at hh
     rw [union_startₙ_hwOff hFJ hInv.1] at hh
     exact mem_shadow7ₙ_of_hit (π := π) (F := startₙ π p A w (h, k, k'))
       (str := strAt p A (table w) (ys w) (staticSelₙ π p A (table w) (ys w) (h, k, k')))
       (cov := covAt p A (table w) (ys w) (fun i ↦ Book.visited p (j i)))
-      (d := fun i ↦ (j i).seen) i (fun _ _ ↦ length_le_of_strAt)
-      (fun _ ht ↦ by rw [length_of_covAt ht]; omega) hh s.2.1
+      (d := d) i (fun _ _ ↦ length_le_of_strAt)
+      (fun _ ht ↦ by rw [length_of_covAt ht]; omega) (by rw [show d i = (j i).seen from hd]; exact hh) s.2.1
   obtain ⟨hreadF, hcases⟩ := judge_hit_own π p (A i) (table w i) (ys w i) hf
     (W₀ := hwOn Fi s₀.2.1) (W := hwOn Fi s.2.1)
     (A := gStatic (mats p A (table w)) (ys w) π (h, k, k')) (D := hwView (hwOff Fi s.2.1) s.1)

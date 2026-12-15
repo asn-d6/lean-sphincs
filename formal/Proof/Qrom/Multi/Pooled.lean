@@ -11,7 +11,7 @@ The pooled forecast forgets the owner of every disclosure: it pools all journal 
 `∑ u, d u`, appends `b` independent uniform kept views for the residual total signing budget `b`,
 and gives the same completed multiset to every user. Forgetting the owner only enlarges each local
 disclosure. A request at any user consumes one unit of `b`, which needs `0 < b`; no advance guess of
-the recipient of a future view is made. Initially `b = min B (n * s)`.
+the recipient of a future view is made. All users' disclosures are retained.
 -/
 
 open scoped ENNReal
@@ -33,8 +33,9 @@ theorem sum_update_add (d : Fin n → Multiset V) (u : Fin n) (x : Multiset V) :
   Tape b := Fin b → V
   fintype _ := inferInstance
   nonempty _ := inferInstance
+  Eligible _ _ := True
   complete b t d := fun _ => (∑ w, d w) + (List.ofFn t : Multiset V)
-  le_complete b t d u :=
+  le_complete b t d u _ :=
     (Finset.single_le_sum (f := d) (fun _ _ => Multiset.zero_le _) (Finset.mem_univ u)).trans
       (Multiset.le_add_right _ _)
   complete_mono b t _ _ h _ := add_le_add_left (Finset.sum_le_sum fun w _ => h w) _

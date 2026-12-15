@@ -57,15 +57,15 @@ variable {p : Profile} {Q H : Type}
   (cost : Q → TaggedPort n (Fin P → Bool) → ℕ)
 
 /-- **The terminal law** of a book (the judge's contract, `MeterRules.leaf`). -/
-def BookLeaf : Prop :=
+def BookLeaf (eligible : (Q → ℕ) → Fin n → Prop) : Prop :=
   ∀ {A : QReg} (x : QuantumComp₂.Leaf U (Forgery n) A) g (cl : CtxJ n) h r cap
     (ρ : SubState (A × QReg.of (StoreJ p n M))),
-    book.valid g cl h r cap ρ → val (.pure x) cl ρ ^ (2⁻¹ : ℝ) ≤ book.bound c g 0 r cap ρ
+    eligible cap x.2.1 → book.valid g cl h r cap ρ → val (.pure x) cl ρ ^ (2⁻¹ : ℝ) ≤ book.bound c g 0 r cap ρ
 
 /-- **The signing law** of a book (the tagged signer's contract, `MeterRules.request`). -/
-def BookRequest : Prop :=
+def BookRequest (allows : (Q → ℕ) → Fin n → Prop) : Prop :=
   ∀ {A : QReg} (u : Fin n) (m : Req) (E : QReg) (e : A ≃ U × E) g (cl : CtxJ n) h r cap
-    (ρ : SubState (A × QReg.of (StoreJ p n M))), (∀ j, cost j (.sign u m) ≤ cap j) →
+    (ρ : SubState (A × QReg.of (StoreJ p n M))), allows cap u →
     book.valid g cl h (r+1) cap ρ →
     ∀ f : CtxJ n → Resp → SubState (QReg.of (U × E) × QReg.of (StoreJ p n M)) → ℝ≥0∞,
       (∀ c' r', Payoff (f c' r')) →
@@ -90,10 +90,13 @@ theorem bookₙ_rules (hA : Function.Injective A) (hπ : PermGood π 18) (hS : S
     (hF : dbGrade F ≤ 2 ^ 119) (m₀ : Finset (@Coord p.params n) × (Fin n → M))
     (Tp : Tapes n (@ForsPrice.View p.params)) (res : (Q → ℕ) → Tp.Res)
     {cost : Q → TaggedPort n (Fin P → Bool) → ℕ}
-    (leaf : BookLeaf (P := P) val (bookₙ π p A T y f F t B P Tp res) (increment P))
-    (req : BookRequest (P := P) iss (bookₙ π p A T y f F t B P Tp res) (increment P) cost) :
-    MeterRules val (simLayer m₀ π) iss (bookₙ π p A T y f F t B P Tp res) (increment P) cost where
-  leaf x g cl h r cap ρ hv := leaf x g cl h r cap ρ hv
+    (leaf : BookLeaf (P := P) val (bookₙ π p A T y f F t B P Tp res) (increment P)
+      (fun cap ↦ Tp.Eligible (res cap)))
+    (req : BookRequest (P := P) iss (bookₙ π p A T y f F t B P Tp res) (increment P) cost
+      (fun cap ↦ Tp.Allows (res cap))) :
+    MeterRules val (simLayer m₀ π) iss (bookₙ π p A T y f F t B P Tp res) (increment P) cost
+      (fun cap ↦ Tp.Eligible (res cap)) (fun cap ↦ Tp.Allows (res cap)) where
+  leaf x g cl h r cap ρ he hv := leaf x g cl h r cap ρ he hv
   prim o g cl h r cap ρ hv := bookₙ_prim Tp res o g cl h r cap ρ hv
   layer d E e g cl h r cap ρ hv := bookₙ_layer Tp res hA hπ hS hF m₀ d E e g cl h r cap ρ hv
   request u m E e g cl h r cap ρ hc hv f hf hk := req u m E e g cl h r cap ρ hc hv f hf hk
@@ -118,15 +121,15 @@ theorem book_award (p : Profile) {π : Equiv.Perm (QuantumBridge.X × QuantumBri
     {val : ∀ {A : QReg}, RpmTree n P A → CtxJ n → SubState (A × QReg.of (StoreJ p n M)) → ℝ≥0∞}
     {iss : IssueMap n (QReg.of (StoreJ p n M)) (CtxJ n)} (hv : Unfolds val (simLayer m₀ π) iss)
     (leafP : BookLeaf (P := P) val (poolBookₙ π p A T y f (letI := p.params; startHwJ (mats p A T) y π f t)
-      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P))
+      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P) (fun _ _ ↦ True))
     (reqP : BookRequest (P := P) iss (poolBookₙ π p A T y f (letI := p.params; startHwJ (mats p A T) y π f t)
-      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P) pooledCost)
+      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P) pooledCost (fun cap _ ↦ 0 < cap ()))
     (leafS : BookLeaf (P := P) val (sepBookₙ π p A T y f (letI := p.params; startHwJ (mats p A T) y π f t)
-      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P))
+      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P) (fun cap u ↦ 0 < cap u))
     (reqS : BookRequest (P := P) iss (sepBookₙ π p A T y f (letI := p.params; startHwJ (mats p A T) y π f t)
-      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P) separateCost)
+      t (letI := p.params; gReg (mats p A T) y π t) P) (increment P) separateCost (fun _ _ ↦ True))
     {a : Adversary n P (rpmReg (QuantumBridge.X × QuantumBridge.Z))} {q B : ℕ}
-    (ha : Bounded a q B p.limit) (pk : Fin n → PK) (ρ : SubState (U × QReg.of (StoreJ p n M)))
+    (ha : Capped a q B p.limit) (pk : Fin n → PK) (ρ : SubState (U × QReg.of (StoreJ p n M)))
     (hi : Pages.ValidJ π p A T y f t (letI := p.params; gReg (mats p A T) y π t) (2 ^ 155)
       (6 * P * q) (fun _ ↦ @Journal.start p.params) [] (fun _ ↦ none) (attempts p n B) ρ)
     (hρ : ∀ a, ρ.matrix a a ≠ 0 → OnRegistry p A T y π t a.2.1) :

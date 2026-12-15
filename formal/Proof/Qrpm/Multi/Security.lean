@@ -29,21 +29,21 @@ theorem issues_of_usable {n : ℕ} (P : ℕ) {M : Type} [Fintype M] [DecidableEq
 /-- Direct parallel permutation access at the tighter adaptive forecast price. The counted
 game is the uncounted game of adversaries bounded on all paths (`Secure.of_bounded`); the
 stop is applied once, before any parallel request is expanded. -/
-theorem secure_forecast (p : Profile) (n B P : ℕ) :
+theorem secure_forecast (p : Profile) (n B P : ℕ) (ht : B ≤ n * p.limit) :
     Secure n P Parallel.Rpm (uniform (PermWorld n)) (permutations P) (permHonest p) B p.limit
       (fun q ↦ min 1 (rawAt p n B P q (forecastPrice p n B))) :=
-  Secure.of_bounded fun _ _ ha ↦ public_forecast p ha fun h₀ hn hw b hb ↦ by
+  Secure.of_bounded fun _ _ ha ↦ public_forecast p ⟨ha, ht⟩ fun h₀ hn hw b hb ↦ by
     let us : Req → Mark Unit := fun _ _ _ u _ ↦ u
     let m₀ : Fin n → Unit := fun _ ↦ ()
     refine monitored_of_split p us m₀ hb (split_of_pays p us m₀ b ?_)
     intro T A y π f hA _ t hu he
     exact pays_of_issues us m₀ hb hA h₀ hn hw hu he (issues_of_usable P us m₀ hA hn hu)
 
-/-- Direct parallel strong unforgeability with arbitrary user population, total signing
-cap, width and depth, at the public certified price. -/
-theorem secure (p : Profile) (n B P : ℕ) :
+/-- Direct parallel strong unforgeability for a total signing cap at most `n * p.limit`,
+with arbitrary width and depth, at the public certified price. -/
+theorem secure (p : Profile) (n B P : ℕ) (ht : B ≤ n * p.limit) :
     Secure n P Parallel.Rpm (uniform (PermWorld n)) (permutations P) (permHonest p) B p.limit
       (curve p n B P) :=
-  fun q a ↦ (secure_forecast p n B P q a).trans (forecast_le_curve p n B P q)
+  fun q a ↦ (secure_forecast p n B P ht q a).trans (forecast_le_curve p n B P q)
 
 end leanSphincs.QuantumGame.Multi.Qrpm

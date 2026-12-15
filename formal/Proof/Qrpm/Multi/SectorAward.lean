@@ -26,9 +26,9 @@ theorem paid_leaf (hA : Function.Injective A) (hn : n ≤ 2^40)
     let w := worldOf p T y f
     BookLeaf (P := P) (awardValue (oracleₙ p m₀) w (issueAt π p A w us) G
       (paidₙ π p A w (∅,m₀)) π P) (bookₙ π p A T y f (startHwJ (mats p A T) y π f t)
-        t (regJ π p A T y t) P Tp res) (increment P) := by
+        t (regJ π p A T y t) P Tp res) (increment P) (fun cap ↦ Tp.Eligible (res cap)) := by
   let _ := p.params
-  intro w D x g cl h r cap ρ hv
+  intro w D x g cl h r cap ρ eligible hv
   obtain ⟨rfl,o⟩ := x
   have hu' : UsableAll π p A (table (worldOf p T y f)) (ys (worldOf p T y f))
       (fs (worldOf p T y f)) t := by
@@ -37,22 +37,22 @@ theorem paid_leaf (hA : Function.Injective A) (hn : n ≤ 2^40)
   have hl := paidₙ_le_bookₙ (Tp := Tp) (res := res) (P := P) hA hn hu' he (∅,m₀)
     (o,cl.1) (increment P) (j := g) (mo := cl.2) (h := h) (r := r) (cap := cap) (ρ := ρ)
   simp only [worldOf, table_assign, ys_assign, fs_assign] at hl
-  exact hl hv
+  exact hl eligible hv
 
 /-- Inside a prepared sector the actual keyed game is dominated by the forecast bank
 and the contact residual, without dividing by the sector probability. -/
-theorem sector_award {b : Multi.Adversary n P Parallel.Rpm} (hb : Bounded b q B p.limit)
+theorem sector_award {b : Multi.Adversary n P Parallel.Rpm} (hb : Capped b q B p.limit)
     (hA : Function.Injective A) (h₀ : 0 < n) (hn : n ≤ 2^40) (hw : P*q ≤ 2^151)
     (hu : UsableAll π p A T y f t) (he : enabledₙ π p A (worldOf p T y f))
     (G : ∀ D : QReg, Keyed.Key n → Word → Set (D × @Storeₙ p.params M n))
     (hp : letI := p.params; let w := worldOf p T y f
           BookRequest (P := P) (keyedIss (oracleₙ p m₀) w (issueAt π p A w us) G)
             (poolBookₙ π p A T y f (startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P)
-            (increment P) pooledCost)
+            (increment P) pooledCost (fun cap _ ↦ 0 < cap ()))
     (hs : letI := p.params; let w := worldOf p T y f
           BookRequest (P := P) (keyedIss (oracleₙ p m₀) w (issueAt π p A w us) G)
             (sepBookₙ π p A T y f (startHwJ (mats p A T) y π f t) t (regJ π p A T y t) P)
-            (increment P) separateCost) :
+            (increment P) separateCost (fun _ _ ↦ True)) :
     letI := p.params
     let w := worldOf p T y f
     let ρ := startJ π p A T y f t m₀

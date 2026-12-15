@@ -55,11 +55,20 @@ def charge (cost : TaggedPort n J → ℕ) (A : QReg) :
   | .prim _ => 0
   | .query i _ _ => cost i
 
-/-- The stronger all-path invariant used to analyze stopped programs. Not a condition on `Secure`. -/
+/-- Only the user selected at a returning leaf must respect the individual signing cap.
+Requests to any other user may continue even after that user becomes ineligible. -/
+def TargetBound (s : ℕ) : {A : QReg} → (Fin n → ℕ) →
+    IFreeM (QuantumComp.toIPFunctor .instruments (taggedSpec n T))
+      (QuantumComp₂.Leaf U (Forgery n)) A → Prop
+  | _, used, IFreeM.pure x => used x.2.1 ≤ s
+  | _, used, IFreeM.liftBind c k => ∀ b, TargetBound s
+      (fun u ↦ used u + charge (atUser u) _ c) (k b)
+
+/-- Depth and total requests are path budgets. Target eligibility is tested only at leaves. -/
 def Bounded (a : Adversary n P R) (q B s : ℕ) : Prop := ∀ pk,
   IFreeM.IsChargeBound (a pk) (charge direct) q ∧
   IFreeM.IsChargeBound (a pk) (charge signing) B ∧
-  ∀ u, IFreeM.IsChargeBound (a pk) (charge (atUser u)) s
+  TargetBound s 0 (a pk)
 
 def logAfter {A : QReg} : (c : QuantumComp.Cmd .instruments (taggedSpec n T) A) →
     c.Resp → Log n → Log n
@@ -120,7 +129,7 @@ noncomputable def countLawOf (O : QuantumRuntime (directSpec T)) (h : Honest n)
 
 /-- A fresh valid forgery within all three budgets, including requests to other users. -/
 def winsWithin (h : Honest n) (q B s : ℕ) (z : GameResult n) : Prop :=
-  wins h (resultOutput z) ∧ directCount z ≤ q ∧ signCount z ≤ B ∧ ∀ u, userCount u z ≤ s
+  wins h (resultOutput z) ∧ directCount z ≤ q ∧ signCount z ≤ B ∧ userCount z.1.1.1 z ≤ s
 
 noncomputable def winWithin (O : QuantumRuntime (directSpec T)) (h : Honest n) (q B s : ℕ)
     (a : TaggedAdversary n T) : ℝ≥0∞ :=
@@ -137,7 +146,7 @@ noncomputable def sampledWinWithin (μ : Distribution Ω)
     (h : Ω → Honest n) (q B s : ℕ) (a : Adversary n P R) : ℝ≥0∞ :=
   ∑' w, μ.val w * winWithin (O w) (h w) q B s a
 
-/-- At most `q` rounds of `P` slots, `B` signing requests overall and `s` per user on the
+/-- At most `q` rounds of `P` slots, `B` signing requests overall and `s` to the forged user on the
 winning run. The bound applies to every adversary, including ones with over-budget paths. -/
 def Secure (n P : ℕ) (R : I → QReg) (μ : Distribution Ω)
     (O : Ω → QuantumRuntime (directSpec (Parallel.reg P R)))

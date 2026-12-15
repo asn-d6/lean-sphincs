@@ -116,7 +116,7 @@ theorem simLayer_grows {Cl : ℕ} (hb : ∀ g e, BareRule P Cl (B g e) (rt e)) (
     norm_num
   rw [h36]
   refine meterTape_grows T res seen (massEv B) rt valid verify fixed fee _ (wt_simLayer m₀ π d E ℓ ρ)
-    fun e _ ↦ (simLayer_mass (hb g e) m₀ π d E ℓ ρ hk hg).trans_eq ?_
+    fun e ↦ (simLayer_mass (hb g e) m₀ π d E ℓ ρ hk hg).trans_eq ?_
   rw [h36, ← ENNReal.mul_rpow_of_nonneg _ _ (by norm_num), ← mul_assoc]
   rfl
 

@@ -16,10 +16,10 @@ open scoped ENNReal
 
 variable {n P : ℕ}
 
-theorem multiRpmChoiceWin_le (p : Profile) (q B : ℕ)
+theorem multiRpmChoiceWin_le (p : Profile) (q B : ℕ) (ht : B ≤ n * p.limit)
     (a : Multi.Adversary n P Parallel.CoherentPermutationPorts) :
     Multi.rpmChoiceWinWithin p q B p.limit a ≤ Multi.Qrpm.curve p n B (2 * P) q :=
-  Multi.rpmSecure_widen p (Multi.Qrpm.secure p n B (2 * P)) q a
+  Multi.rpmSecure_widen p (Multi.Qrpm.secure p n B (2 * P) ht) q a
 
 noncomputable def multiRpmScanTerm (mode : Multi.Qrpm.Mode) (P q : ℕ) : Profile → ℝ≥0∞
   | .standard => Multi.Qrpm.c2 mode * (P : ℝ≥0∞) * q * 2^20
@@ -46,9 +46,13 @@ theorem multiQrpmCoherentBounds (p : Profile) (l : Multi.Policy) (hn : 0 < n) (h
         2^160 + 1 / 2^12) ∧
     (q ≤ 2^40 → P*q ≤ 2^Multi.Qrpm.depth40Exp p l .coherent →
       Multi.QrpmCoherentSecure p n P q (Multi.cap p n l) p.limit (1 / 2)) := by
-  refine ⟨fun a ↦ (multiRpmChoiceWin_le p q _ a).trans (largestTier p l .coherent hn hu P q), ?_⟩
+  have ht : Multi.cap p n l ≤ n * p.limit := by
+    cases l with
+    | shared => exact Nat.le_mul_of_pos_left _ hn
+    | perUser => exact le_rfl
+  refine ⟨fun a ↦ (multiRpmChoiceWin_le p q _ ht a).trans (largestTier p l .coherent hn hu P q), ?_⟩
   intro hq hw a
   rw [one_div]
-  exact (multiRpmChoiceWin_le p q _ a).trans (Multi.Qrpm.curve_depth40_half_coherent p l hn hu hq hw)
+  exact (multiRpmChoiceWin_le p q _ ht a).trans (Multi.Qrpm.curve_depth40_half_coherent p l hn hu hq hw)
 
 end leanSphincs.QuantumEstimates

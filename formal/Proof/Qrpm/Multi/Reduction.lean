@@ -20,9 +20,9 @@ noncomputable def residual (n B P q : ℕ) : ℝ≥0∞ :=
 
 /-- The global payoff uses one switch per primitive and one monitored forest for all users.
 No work guard, lower bound on the population or cap on the depth is needed at the public game. -/
-theorem public_forecast {a : Adversary n P Parallel.Rpm} (ha : Bounded a q B p.limit)
+theorem public_forecast {a : Adversary n P Parallel.Rpm} (ha : Capped a q B p.limit)
     (h : 0 < n → n ≤ 2^40 → P * q ≤ 2^151 → ∀ b : Adversary n P Parallel.Rpm,
-      Bounded b q B p.limit → monitoredJ p b ^ (2⁻¹ : ℝ) ≤
+      Capped b q B p.limit → monitoredJ p b ^ (2⁻¹ : ℝ) ≤
         residual p n B P q + groupedRow p n B P q + projectionRow p n) :
     rpmWin p a ≤ min 1 (rawAt p n B P q (forecastPrice p n B)) := by
   have h1 : rpmWin p a ≤ 1 := by
@@ -32,7 +32,7 @@ theorem public_forecast {a : Adversary n P Parallel.Rpm} (ha : Bounded a q B p.l
   · rintro rfl
     exact sampledWin_zero_users _ _ _ _
   intro h0 hn hw
-  have hm := h h0 hn hw _ (Ranked.bounded_forgetₙ p ha)
+  have hm := h h0 hn hw _ ⟨Ranked.bounded_forgetₙ p ha.bound, ha.total⟩
   have hstatic := (ENNReal.rpow_le_rpow (privateWin_le_monitored p a)
       (show (0 : ℝ) ≤ 2⁻¹ by norm_num)).trans (root_add_le _ _)
   refine (decouple_row p ha).trans ((add_le_add (hstatic.trans (add_le_add hm le_rfl)) le_rfl).trans_eq ?_)

@@ -15,12 +15,11 @@ register `Fin P → Z × X` to the batch register `(Fin P → Z) × (Fin P → X
 local instruments are kept.
 
 * `logSigns_regroupT`, `logged_regroupT`: regrouping commutes with the tagged signing log.
-* **The inserted moves are invisible** (`run₂_regroupT`, `run_regroupT`, `lawOf_regroup`,
+* **The inserted moves are invisible** (`run₂_regroupT`, `lawOf_regroup`,
   `winOf_regroup`, `sampledWin_regroup`): against every runtime and every signer vector they
   compose to the identity.
-* **Charges** (`charge_regroupT`, `bounded_regroup`): the moves make no call, so every charge
-  of the tagged game, in particular depth, total signing and each per-user signing count, is
-  kept.
+* **Budgets** (`charge_regroupT`, `targetBound_regroupT`, `bounded_regroup`): the moves make
+  no call, preserving all charges and the signing cap on the selected user at each leaf.
 -/
 
 open IPFunctor
@@ -148,6 +147,18 @@ theorem charge_regroupT {cost : Multi.Port n P Unit → ℕ} {A : QReg}
       exact ⟨h.1, fun r ↦ ⟨Nat.zero_le _, fun _ ↦ ⟨Nat.zero_le _, fun _ ↦ ih r.down (h.2 r)⟩⟩⟩
     | sign u m => exact ⟨h.1, fun r ↦ ih r.down (h.2 r)⟩
 
+/-- The inserted moves do not change the selected user or any signing counts. -/
+theorem targetBound_regroupT {A : QReg} {s : ℕ} {used : Fin n → ℕ}
+    {x : QComp (wspec n X Z P) A U (Forgery n)} (h : TargetBound s used x) :
+    TargetBound s used (regroupT x) := by
+  induction x using QuantumComp.inductionOn generalizing used with
+  | pure _ _ => exact h
+  | primBind _ o k ih => exact fun r ↦ ih r.down (h r)
+  | queryBind _ i E e k ih =>
+    cases i with
+    | direct i => exact fun r _ _ ↦ ih r.down (h r)
+    | sign u m => exact fun r ↦ ih r.down (h r)
+
 variable (O : QuantumRuntime (directSpec (reg P (wiresOf Z X)))) (h : Honest n)
   (b : Multi.Adversary n P (wiresOf Z X))
 
@@ -166,10 +177,10 @@ theorem sampledWin_regroup {Ω : Type} (μ : Distribution Ω)
     sampledWin μ O h (regroup b) = sampledWin μ O h b :=
   tsum_congr fun w ↦ congrArg (μ.val w * ·) (winOf_regroup (O w) (h w) b)
 
-/-- Regrouping keeps the depth, the total signing cap and every per-user signing cap. -/
+/-- Regrouping keeps the depth and the total and target signing caps. -/
 theorem bounded_regroup {q B s : ℕ} (hb : Bounded b q B s) : Bounded (regroup b) q B s :=
   fun pk ↦ ⟨charge_regroupT (hb pk).1, charge_regroupT (hb pk).2.1,
-    fun u ↦ charge_regroupT ((hb pk).2.2 u)⟩
+    targetBound_regroupT (hb pk).2.2⟩
 
 end regroup
 

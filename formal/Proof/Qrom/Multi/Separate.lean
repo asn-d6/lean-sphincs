@@ -7,14 +7,14 @@ public import Proof.Qrom.Multi.Tapes
 /-!
 # The separate forecast
 
-The separate forecast appends to each user's disclosures `d u` an independent uniform stream of
-`k u` kept views, for a residual budget vector `k` (initially `fun _ => s`). A request at `u` needs
-`0 < k u` and consumes one view of `u`'s stream only. Tapes are dependent functions
-`(u : Fin n) → Fin (k u) → V`; the requested stream is split off at `u` with `Equiv.piSplitAt`
-and its head by `Fin.cons`. The spectator streams are averaged first (`spectate`), a monotone
-function of the requested user's multiset that ignores the requested user's disclosures and depends
-on the budget only off the requested user (`separate_expect_split`). Unused views only enlarge
-monotone quantities; a future stream is never conditioned on its user being selected.
+For `k u = s + 1 - used u`, user `u` is eligible exactly when `0 < k u`. An eligible user's
+disclosures are completed with `k u - 1` independent kept views. An ineligible user's disclosures
+are masked to zero and its tape is empty. Every request decrements the corresponding residual
+with saturation; requests need not stop when a user loses eligibility.
+
+The spectator streams are averaged first (`sepAvg_split`), splitting off the requested stream by
+`Equiv.piSplitAt`. While the requested user stays eligible, its next view is a uniform head.
+Otherwise the tape lengths do not change and masking can only decrease a monotone payoff.
 -/
 
 open scoped ENNReal
@@ -97,25 +97,74 @@ theorem sepAvg_head (k : Fin n → ℕ) (u : Fin n) (hk : 0 < k u) (d : Fin n �
   simp only [sepAvg_split _ _ Φ u, hκ, spectate_update, Function.update_self]
   rw [← forecast_succ, Nat.sub_add_cancel hk]
 
+/-- Discard the journal disclosures of users no longer eligible to win. -/
+def eligibleViews (k : Fin n → ℕ) (d : Fin n → Multiset V) : Fin n → Multiset V :=
+  fun u => if 0 < k u then d u else 0
+
+/-- Split off a uniform head if one remains, and otherwise drop the requested coordinate. -/
+theorem sepAvg_masked_head (k : Fin n → ℕ) (u : Fin n) (d : Fin n → Multiset V)
+    (Φ : (Fin n → Multiset V) → ℝ≥0∞) (hΦ : Monotone Φ) :
+    let k' := Function.update k u (k u - 1)
+    (avg fun v : V => sepAvg (fun w => k' w - 1)
+      (eligibleViews k' (Function.update d u (d u + {v}))) Φ) ≤
+      sepAvg (fun w => k w - 1) (eligibleViews k d) Φ := by
+  intro k'
+  by_cases hu : 0 < k u - 1
+  · have hlen : (fun w => k' w - 1) =
+        Function.update (fun w => k w - 1) u (k u - 1 - 1) := by
+      funext w
+      by_cases hw : w = u
+      · simp only [hw, k', Function.update_self]
+      · simp only [k', Function.update_of_ne hw]
+    have hmask (v : V) : eligibleViews k' (Function.update d u (d u + {v})) =
+        Function.update (eligibleViews k d) u (eligibleViews k d u + {v}) := by
+      funext w
+      by_cases hw : w = u
+      · simp only [hw, eligibleViews, k', Function.update_self, ite_eq_left hu,
+          ite_eq_left (show 0 < k u by omega)]
+      · simp only [eligibleViews, k', Function.update_of_ne hw]
+    simp only [hlen, hmask]
+    exact (sepAvg_head (fun w => k w - 1) u hu (eligibleViews k d) Φ).le
+  · have hlen : (fun w => k' w - 1) = fun w => k w - 1 := by
+      funext w
+      by_cases hw : w = u
+      · simp only [hw, k', Function.update_self, Nat.eq_zero_of_not_pos hu]
+      · simp only [k', Function.update_of_ne hw]
+    rw [hlen, ← avg_const (T := V) (sepAvg (fun w => k w - 1) (eligibleViews k d) Φ)]
+    refine avg_mono fun v => avg_mono fun t => hΦ fun w => add_le_add_left ?_ _
+    by_cases hw : w = u
+    · simp only [hw, eligibleViews, k', Function.update_self, ite_eq_right hu]
+      exact Multiset.zero_le _
+    · simp only [eligibleViews, k', Function.update_of_ne hw, le_rfl]
+
 /-- The separate forecast at residual budget vector `k`. -/
 @[reducible] def Tapes.separate (n : ℕ) (V : Type) [Fintype V] [Nonempty V] : Tapes n V where
   Res := Fin n → ℕ
-  Tape k := (u : Fin n) → Fin (k u) → V
+  Tape k := (u : Fin n) → Fin (k u - 1) → V
   fintype _ := inferInstance
   nonempty _ := inferInstance
-  complete _ t d := fun u => d u + (List.ofFn (t u) : Multiset V)
-  le_complete _ _ _ _ := Multiset.le_add_right _ _
-  complete_mono _ _ _ _ h u := add_le_add_left (h u) _
-  Allows k u := 0 < k u
+  Eligible k u := 0 < k u
+  complete k t d := fun u => eligibleViews k d u + (List.ofFn (t u) : Multiset V)
+  le_complete _ _ _ _ hu := by
+    rw [eligibleViews, ite_eq_left hu]
+    exact Multiset.le_add_right _ _
+  complete_mono k _ _ _ h u := by
+    refine add_le_add_left ?_ _
+    unfold eligibleViews
+    split_ifs
+    · exact h u
+    · exact le_rfl
+  Allows _ _ := True
   step k u := Function.update k u (k u - 1)
-  head _ u hk d Φ _ := (sepAvg_head _ u hk d Φ).le
+  head k u _ d Φ hΦ := sepAvg_masked_head k u d Φ hΦ
 
-/-- The separate completion average splits at any user. -/
+/-- The separate completion averages the remaining streams after masking. -/
 theorem separate_expect (k : Fin n → ℕ) (d : Fin n → Multiset V)
-    (Φ : (Fin n → Multiset V) → ℝ≥0∞) : (Tapes.separate n V).expect k d Φ = sepAvg k d Φ := rfl
+    (Φ : (Fin n → Multiset V) → ℝ≥0∞) :
+    (Tapes.separate n V).expect k d Φ = sepAvg (fun u => k u - 1) (eligibleViews k d) Φ := rfl
 
-theorem separate_allows {k : Fin n → ℕ} {u : Fin n} : (Tapes.separate n V).Allows k u ↔ 0 < k u :=
-  Iff.rfl
+theorem separate_eligible {k : Fin n → ℕ} {u : Fin n} :
+    (Tapes.separate n V).Eligible k u ↔ 0 < k u := Iff.rfl
 
 theorem separate_step (k : Fin n → ℕ) (u : Fin n) :
     (Tapes.separate n V).step k u = Function.update k u (k u - 1) := rfl

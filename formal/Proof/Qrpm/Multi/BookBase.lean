@@ -28,8 +28,7 @@ forecasts of the same process.
 
 * `bookₙ_bank`, `bookₙ_rate`, `bookₙ_bound`: the reserve
   `√bank + (4096 + h c) √(rate wt) + (2^-42 + r fSign) √wt`;
-* `mass_le_bookₙ_bank`, `price6ₙ_le_bookₙ_rate`: terminal domination of the current event and
-  rate;
+* `mass_le_bookₙ_bank`, `price6ₙ_le_bookₙ_rate`: terminal domination on eligible coordinates;
 * `bookₙ_bank_eq_zero`: zero bank on a register sector outside the event at every completion.
 -/
 
@@ -102,20 +101,23 @@ theorem bookₙ_bound {D : QReg} (c : ℝ≥0∞) (j : Fin n → @Journal p.para
         (4096 + h * c) (((2 : ℝ≥0∞) ^ 42)⁻¹ + r * fSign p) :=
   rfl
 
-/-- **Terminal domination**: the current joint event is below the bank. -/
+/-- Every completion contains the disclosures of the selected eligible user. -/
 theorem mass_le_bookₙ_bank {D : QReg} (j : Fin n → @Journal p.params) (cap : Q → ℕ)
-    (ρ : SubState (D × QReg.of (StoreJ p n M))) :
-    evₙ π p A T y F t j (@Shared.seenₙ p.params n j) ρ ≤
+    (ρ : SubState (D × QReg.of (StoreJ p n M))) (d : Fin n → Multiset (@ForsPrice.View p.params))
+    (hd : ∀ e, (∀ i, Tp.Eligible (res cap) i → @Shared.seenₙ p.params n j i ≤ e i) → d ≤ e) :
+    evₙ π p A T y F t j d ρ ≤
       (bookₙ π p A T y f F t B P Tp res).bank j cap ρ :=
   let _ := p.params
-  Tapes.le_expect (evₙ_mono j ρ)
+  Tapes.le_expect fun e he ↦ evₙ_mono j ρ (hd e he)
 
-/-- The current rate is below the forecast rate. -/
-theorem price6ₙ_le_bookₙ_rate (j : Fin n → @Journal p.params) (cap : Q → ℕ) :
-    @price6ₙ p.params n (@Shared.seenₙ p.params n j) ≤
+/-- The selected user's current rate is below the forecast rate. -/
+theorem price6ₙ_le_bookₙ_rate (j : Fin n → @Journal p.params) (cap : Q → ℕ)
+    (d : Fin n → Multiset (@ForsPrice.View p.params))
+    (hd : ∀ e, (∀ i, Tp.Eligible (res cap) i → @Shared.seenₙ p.params n j i ≤ e i) → d ≤ e) :
+    @price6ₙ p.params n d ≤
       (bookₙ π p A T y f F t B P Tp res (M := M)).rate j cap :=
   let _ := p.params
-  Tapes.le_expect price6ₙ_mono
+  Tapes.le_expect fun e he ↦ price6ₙ_mono (hd e he)
 
 /-- **Zero bank** on a register sector outside the event at every completion. -/
 theorem bookₙ_bank_eq_zero {D : QReg} {ρ : SubState (D × QReg.of (StoreJ p n M))}

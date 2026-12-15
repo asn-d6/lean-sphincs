@@ -18,8 +18,8 @@ registers `taggedSpec n R`.
   `expand_queryBind_direct`): a direct layer becomes `callMacro`, which makes exactly the `P`
   scalar calls of the layer and no signing request (`callMacro_charge_direct`,
   `callMacro_charge_of_direct`, `logSigns_callMacro_bind`).
-* `taggedBounded_serial`: `q` layers, `B` signing requests in total and `s` at each user become at
-  most `P * q` scalar direct calls and the same total and per-user signing counts.
+* `taggedBounded_serial`: `q` layers become at most `P * q` scalar direct calls, preserving the
+  total signing cap `B` and the signing cap `s` on the user selected at each returning leaf.
 * `lawOf_serial`: against any scalar runtime `O`, the expansion has the law of the parallel
   adversary against `(Parallel.compiler P R).oracle O`. For the unitary oracle of an action `A`,
   that is the parallel oracle of `Parallel.act P A` (`lawOf_serial_unitary`,
@@ -148,8 +148,8 @@ end callMacro
 
 /-! ## Charges and laws -/
 
-/-- `q` layers, `B` signing requests and `s` at each user become at most `P * q` scalar direct
-calls, `B` signing requests and `s` at each user. -/
+/-- `q` layers become at most `P * q` scalar direct calls, with the same total and target
+signing caps. -/
 theorem taggedBounded_serial {b : Adversary n P R} {q B s : ℕ} (h : Bounded b q B s) :
     TaggedBounded (serial P b) (P * q) B s :=
   taggedBounded_compile _ h
@@ -185,7 +185,7 @@ theorem sampledWin_serial (μ : Distribution Ω) (A : Ω → Action R) (h : Ω �
   tsum_congr fun w ↦ congrArg (μ.val w * ·) (winOf_serial_unitary (A w) (h w) b)
 
 /-- Scalar tagged security at `P * q` direct calls gives multi-user parallel security at `q`
-layers, with the same total and per-user signing caps. -/
+layers, with the same total and target signing caps. -/
 theorem secure_of_serial {μ : Distribution Ω} {A : Ω → Action R} {h : Ω → Honest n}
     {B s : ℕ} {bound : ℕ → ℝ≥0∞}
     (hs : TaggedSecure n R μ (fun w ↦ unitaryOracle (A w)) h B s bound) :

@@ -18,8 +18,9 @@ it is given by its one-step equations (`Unfolds`).
 
 The residual signing capacity is a vector `cap : Q → ℕ` against charges `cost : Q → port → ℕ`; a
 request decrements `cap j` by `cost j (.sign u m)` on every path, including failures and repeats.
-`Q = Unit` with `signing` is the pooled cap `(q,b)`, `Q = Fin n` with `atUser` the per-user caps
-`(q,k)`. There are no attempt counters.
+`Q = Unit` with `signing` is the pooled cap `(q,b)`. The choice `Q = Fin n` with `atUser` tracks
+individual capacities when they hold on all paths; a cap on the selected target alone does not
+provide this hypothesis.
 
 * `keyedIssue`: the memoized request over an arbitrary signing key `K` (for `n` users,
   `Keyed.Key n`): a hit runs the signer on the recorded word, a miss samples a fresh word and
@@ -252,13 +253,5 @@ theorem tagged_pooled (hv : Unfolds val layer iss)
     (ρ : SubState (U × D)) (hi : pool.valid h cl (fun _ ↦ B) ρ) :
     val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤ pool.bound c h q (fun _ ↦ B) ρ :=
   tagged_backward hv rules pooledCost_direct (a pk) (ha pk).1 (fun _ ↦ (ha pk).2.1) h cl ρ hi
-
-/-- **Separate caps `(q,k)`.** A bounded adversary at its per-user caps `s`. -/
-theorem tagged_separate (hv : Unfolds val layer iss)
-    {sep : ReserveBook D C H (Fin n)} (rules : GroupedRules val layer iss sep c separateCost)
-    {a : Adversary n P R} {q B s : ℕ} (ha : Bounded a q B s) (pk : Fin n → PK) (h : H) (cl : C)
-    (ρ : SubState (U × D)) (hi : sep.valid h cl (fun _ ↦ s) ρ) :
-    val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤ sep.bound c h q (fun _ ↦ s) ρ :=
-  tagged_backward hv rules separateCost_direct (a pk) (ha pk).1 (fun u ↦ (ha pk).2.2 u) h cl ρ hi
 
 end leanSphincs.QuantumGame.Multi

@@ -12,7 +12,7 @@ public import Proof.Quantum.Parallel.Double
 width `2 * P` at the paired port vector, routing each slot to its two lanes and the dummy of the
 other port (`Proof.Quantum.Parallel.Double`). If every sampled action fixes the dummies, the
 lifted tagged compiler `widen e D` keeps the fixed-world law of forgery and tagged log
-(`lawOf_widen`), the depth and the total and per-user signing caps (`bounded_widen`), and transfers
+(`lawOf_widen`), the depth and the total and target signing caps (`bounded_widen`), and transfers
 a multi-user bound at width `2 * P` to coherent choice at width `P` (`secure_widen`), with the same
 users, depth, caps and bound.
 -/
@@ -43,7 +43,7 @@ theorem winOf_widen {A : QuantumGame.Action R} (hD : D.Fixed A) (h : Honest n)
       winOf (Parallel.oracle P (Choice.choiceAct e A)) h a := by
   rw [winOf, winOf, lawOf_widen e D hD]
 
-/-- The same number of layers, total and per-user signing requests. -/
+/-- The same depth, total signing cap and target signing cap. -/
 theorem bounded_widen {a : Adversary n P (Parallel.choiceFam C)} {q B s : ℕ}
     (ha : Bounded a q B s) : Bounded (widen e D a) q B s := by
   have hb := bounded_compile (Parallel.double e D) ha
@@ -57,7 +57,7 @@ theorem sampledWin_widen (μ : Distribution Ω) {A : Ω → QuantumGame.Action R
 
 /-- **Security transfer, `(2 P, q)`.** A multi-user bound for direct layers of width `2 * P` at
 the paired port vector, with sampled actions fixing the dummies, holds for coherent-choice layers
-of width `P` with the same users, depth, total and per-user signing caps and bound. -/
+of width `P` with the same users, depth, total and target signing caps and bound. -/
 theorem secure_widen {μ : Distribution Ω} {A : Ω → QuantumGame.Action R}
     (hD : ∀ w, D.Fixed (A w)) {h : Ω → Honest n} {B s : ℕ} {bound : ℕ → ℝ≥0∞}
     (hs : Secure n (2 * P) R μ (fun w ↦ Parallel.oracle (2 * P) (A w)) h B s bound) :

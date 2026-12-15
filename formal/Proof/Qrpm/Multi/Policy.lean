@@ -26,11 +26,11 @@ def Issues (π : Equiv.Perm (X × Z)) (p : Profile) (A : Fin n → Word) (w : @W
   let iss : IssueMap n (QReg.of (StoreJ p n M)) (CtxJ n) :=
     keyedIss (oracleₙ p m₀) w (issueAt π p A w us) (clearOffₙ π p A w R)
   BookRequest (P := P) iss (poolBookₙ π p A (table w) (ys w) (fs w) F t R P)
-    (increment P) pooledCost ∧
+    (increment P) pooledCost (fun cap _ ↦ 0 < cap ()) ∧
   BookRequest (P := P) iss (sepBookₙ π p A (table w) (ys w) (fs w) F t R P)
-    (increment P) separateCost
+    (increment P) separateCost (fun _ _ ↦ True)
 
-theorem pays_of_issues {b : Multi.Adversary n P Parallel.Rpm} (hb : Bounded b q B p.limit)
+theorem pays_of_issues {b : Multi.Adversary n P Parallel.Rpm} (hb : Capped b q B p.limit)
     (hA : Function.Injective A) (h₀ : 0 < n) (hn : n ≤ 2^40) (hw : P*q ≤ 2^151)
     (hu : UsableAll π p A T y f t) (he : enabledₙ π p A (worldOf p T y f))
     (hi : Issues us m₀ π p A (worldOf p T y f) t P) :

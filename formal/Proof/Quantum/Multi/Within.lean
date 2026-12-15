@@ -12,7 +12,7 @@ forgery and tagged signing log) and the numbers of direct rounds and signing req
 against any direct runtime `O`. The per-user counts are read from the very same log. Then:
 
 * `countLawOf_stop`: the counted law of `stop q B s a` is the counted law of `a` restricted to at
-  most `q` rounds, `B` signing requests and `s` requests to every user; `lawOf_stop_apply` and
+  most `q` rounds, `B` signing requests and `s` requests to the selected user; `lawOf_stop_apply` and
   `winOf_stop` read off the output law and the winning mass;
 * `countLawOf_eq_restrict_of_bounded`: a `Bounded` adversary's counted law is already restricted;
 * `winWithin_eq_stop`, `sampledWinWithin_eq_stop`: the in-budget winning mass of `a` is the raw
@@ -39,11 +39,11 @@ section
 variable (O : QuantumRuntime (directSpec T)) (h : Honest n)
 
 /-- **Stopping restricts the counted law** to at most `q` direct rounds, `B` signing requests and
-`s` requests to every user. -/
+`s` requests to the selected user. -/
 theorem countLawOf_stop (q B s : ℕ) (a : TaggedAdversary n T) :
     countLawOf O h (stop q B s a) =
       @Measure.restrict _ ⊤ (countLawOf O h a)
-        {z | directCount z ≤ q ∧ signCount z ≤ B ∧ ∀ u, userCount u z ≤ s} := by
+        {z | directCount z ≤ q ∧ signCount z ≤ B ∧ userCount z.1.1.1 z ≤ s} := by
   let : MeasurableSpace (GameResult n) := ⊤
   ext S hS
   rw [Measure.restrict_apply hS, countLawOf, countLawOf, QuantumRuntime.evalDist₂,
@@ -52,22 +52,22 @@ theorem countLawOf_stop (q B s : ℕ) (a : TaggedAdversary n T) :
   refine tsum_congr fun z ↦ ?_
   have e : ((runtimeOf O fun u ↦ (h u).sign).run₂ .instruments
         (counted (logged (stop q B s a fun u ↦ (h u).pk)))).branch z =
-      if directCount z ≤ 0 + q ∧ signCount z ≤ 0 + B ∧ ∀ u, userCount u z ≤ 0 + s then
+      if directCount z ≤ 0 + q ∧ signCount z ≤ 0 + B ∧ userCount z.1.1.1 z ≤ s then
         ((runtimeOf O fun u ↦ (h u).sign).run₂ .instruments
           (counted (logged (a fun u ↦ (h u).pk)))).branch z
       else 0 :=
-    branch_run_countFrom_stopFrom _ (a fun u ↦ (h u).pk) [] 0 0 q B (fun _ ↦ s) ⟨_, rfl, z⟩
+    branch_run_countFrom_stopFrom _ (a fun u ↦ (h u).pk) [] 0 0 q B s ⟨_, rfl, z⟩
   simp only [zero_add] at e
   rw [e]
-  by_cases hz : directCount z ≤ q ∧ signCount z ≤ B ∧ ∀ u, userCount u z ≤ s
+  by_cases hz : directCount z ≤ q ∧ signCount z ≤ B ∧ userCount z.1.1.1 z ≤ s
   · rw [ite_eq_left hz]
     by_cases hzS : z ∈ S
     · rw [Set.indicator_of_mem hzS, Set.indicator_of_mem (Set.mem_inter hzS hz)]
     · rw [Set.indicator_of_notMem hzS, Set.indicator_of_notMem
-        (show z ∉ S ∩ {z | directCount z ≤ q ∧ signCount z ≤ B ∧ ∀ u, userCount u z ≤ s} from
+        (show z ∉ S ∩ {z | directCount z ≤ q ∧ signCount z ≤ B ∧ userCount z.1.1.1 z ≤ s} from
           fun hm ↦ hzS hm.1)]
   · rw [ite_eq_right hz, Set.indicator_of_notMem
-      (show z ∉ S ∩ {z | directCount z ≤ q ∧ signCount z ≤ B ∧ ∀ u, userCount u z ≤ s} from
+      (show z ∉ S ∩ {z | directCount z ≤ q ∧ signCount z ≤ B ∧ userCount z.1.1.1 z ≤ s} from
         fun hm ↦ hz hm.2)]
     simp
 
@@ -76,7 +76,7 @@ theorem countLawOf_eq_restrict_of_bounded {P : ℕ} {I : Type} {R : I → QReg}
     (O : QuantumRuntime (directSpec (Parallel.reg P R))) {q B s : ℕ} {a : Adversary n P R}
     (ha : Bounded a q B s) :
     countLawOf O h a = @Measure.restrict _ ⊤ (countLawOf O h a)
-      {z | directCount z ≤ q ∧ signCount z ≤ B ∧ ∀ u, userCount u z ≤ s} := by
+      {z | directCount z ≤ q ∧ signCount z ≤ B ∧ userCount z.1.1.1 z ≤ s} := by
   conv_lhs => rw [← stop_eq_of_bounded ha]
   exact countLawOf_stop O h q B s a
 
@@ -97,7 +97,7 @@ theorem lawOf_eq_map (a : TaggedAdversary n T) :
 event within all three budgets. -/
 theorem lawOf_stop_apply (q B s : ℕ) (a : TaggedAdversary n T) (S : Set (Output n)) :
     lawOf O h (stop q B s a) S = countLawOf O h a
-      {z | resultOutput z ∈ S ∧ directCount z ≤ q ∧ signCount z ≤ B ∧ ∀ u, userCount u z ≤ s} := by
+      {z | resultOutput z ∈ S ∧ directCount z ≤ q ∧ signCount z ≤ B ∧ userCount z.1.1.1 z ≤ s} := by
   let : MeasurableSpace (Output n) := ⊤
   let : MeasurableSpace (GameResult n) := ⊤
   rw [lawOf_eq_map, countLawOf_stop, Measure.map_apply measurable_from_top

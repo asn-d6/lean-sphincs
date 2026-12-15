@@ -10,7 +10,7 @@ public import Proof.Quantum.Multi.Tiers
 
 A row is a profile, a signing policy and a population `users k`, at the endpoint cap and the row
 price `Multi.Tables.rowPrice p l k` (the single-key certificate for the shared cap, the `2^ν` tier
-for per-user caps). `radix` is `⌊2^208 √(6 (1 + 2^160 d + 2^-8))⌋` at that price, checked by a
+for the `n * s` total cap). `radix` is `⌊2^208 √(6 (1 + 2^160 d + 2^-8))⌋` at that price, checked by a
 cleared-denominator comparison; `aLo`, `aHi = aLo + 6` bracket `2^208 · coeffAt d`.
 -/
 
