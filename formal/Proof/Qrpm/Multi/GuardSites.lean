@@ -11,9 +11,9 @@ The scalar book `Book.G₁`, `Book.G₂` fixes one user's sites and cuts its his
 (`Book.cutH`). The joint book excludes the sites of **all** users and the whole common saved
 history, so the guards take the excluded sets as arguments:
 
-* `cutSaved`: the saved-history cutoff at `2^77` cells, the identity on every fitting history
-  (`cutSaved_of_le`), of cardinality at most `2^77` (`card_cutSaved_le`), and equal to the cells of
-  a saved page of at most `2^77` calls (`cutSaved_initialHist`).
+* `cutSaved`: the saved-history cutoff at `2^87` cells, the identity on every fitting history
+  (`cutSaved_of_le`), of cardinality at most `2^87` (`card_cutSaved_le`), and equal to the cells of
+  a saved page of at most `2^87` calls (`cutSaved_initialHist`).
 * `rateGuard rates`, `capGuard rates caps`: the sampled rate is fresh and not in `rates`; the
   capacity is fresh and not in `caps`, and the rate is not in `rates`.
 * `misses_sites`: the guard price depends only on the cardinalities of the sites,
@@ -36,22 +36,22 @@ set_option exponentiation.threshold 600
 
 /-! ## The saved-history cutoff -/
 
-/-- **The saved-history cutoff**: an overfull field (more than `2^77` cells) is dropped. -/
+/-- **The saved-history cutoff**: an overfull field (more than `2^87` cells) is dropped. -/
 noncomputable def cutSaved {α : Type} (A : Finset α) : Finset α :=
-  if A.card ≤ 2^77 then A else ∅
+  if A.card ≤ 2^87 then A else ∅
 
-theorem cutSaved_of_le {α : Type} {A : Finset α} (h : A.card ≤ 2^77) : cutSaved A = A :=
+theorem cutSaved_of_le {α : Type} {A : Finset α} (h : A.card ≤ 2^87) : cutSaved A = A :=
   ite_eq_left h
 
-theorem card_cutSaved_le {α : Type} (A : Finset α) : (cutSaved A).card ≤ 2^77 := by
+theorem card_cutSaved_le {α : Type} (A : Finset α) : (cutSaved A).card ≤ 2^87 := by
   unfold cutSaved
   split_ifs with h
   · exact h
   · simp
 
-/-- **A saved page of at most `2^77` calls is never cut.** -/
+/-- **A saved page of at most `2^87` calls is never cut.** -/
 theorem cutSaved_initialHist (π : Equiv.Perm (X × Z)) {L : List Trial.Call}
-    (h : L.length ≤ 2^77) :
+    (h : L.length ≤ 2^87) :
     cutSaved (initialHist π L).1 = (Trial.pageReg π L).2.2 ∧
       cutSaved (initialHist π L).2 = (Trial.pageReg π L).1 :=
   ⟨cutSaved_of_le ((card_initialHist π L).1.trans h),

@@ -16,7 +16,7 @@ simulated serial expansion of a multi-user parallel adversary is the keyed play 
 machine (`law_factorₙ`). The pruned game projects, at the first request of each key `(i, m)`, onto
 the keyed clear window of the digest labels of user `i` (`clearAt`); repeats and failed scans run
 the actual signer without a second cut. With `q` layers of width `P` (`W = P q` slots, `6 W`
-scalar sponge calls), at most `t = min B (n s)` signing attempts in total and
+scalar sponge calls), at most `t = min B (n * 2^27)` signing attempts in total and
 `S = (6 G W + G Kp + 38 t) L u`, `G = 1024` (`liveCredit`), on the joint load certificate
 `CutGood`:
 
@@ -85,7 +85,7 @@ variable {π p A w us m₀ b}
 
 section charges
 
-variable {q B : ℕ} (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit)
+variable {q B : ℕ} (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit)
 include hb
 
 /-- The tagged expansion makes `6 P q` direct calls on every path. -/
@@ -94,7 +94,7 @@ theorem userAt_direct :
   let _ := p.params
   exact Multi.charge_logSigns _ [] ((taggedBounded_simSerial π hb) _).1
 
-/-- The tagged expansion makes at most `t = min B (n s)` signing requests on every path. -/
+/-- The tagged expansion makes at most `t = min B (n * 2^27)` signing requests on every path. -/
 theorem userAt_signing :
     IFreeM.IsChargeBound (userAt π p A w b) (Multi.charge Multi.signing) (attempts p n B) := by
   let _ := p.params
@@ -107,7 +107,7 @@ variable {q B : ℕ}
 /-- **The cut at a fixed global value**, on the joint load certificate. -/
 theorem pruned_at_live (hA : Function.Injective A)
     (h : letI := p.params; CutGood p A (table w) (ys w) π (fs w))
-    (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit) :
+    (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit) :
     letI := p.params
     letI : MeasurableSpace (Multi.Output n × Bool) := ⊤
     avg (fun R : Key n → Word ↦ (Keyed.play id (oracleₙ p m₀) w (issueAt π p A w us)
@@ -129,7 +129,7 @@ theorem pruned_at_live (hA : Function.Injective A)
 the joint load certificate. -/
 theorem compressed_pruned (hA : Function.Injective A)
     (h : letI := p.params; CutGood p A (table w) (ys w) π (fs w))
-    (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit) :
+    (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit) :
     compressedAtₙ π p A w us m₀ b ^ (2⁻¹ : ℝ) ≤
       prunedAtₙ π p A w us m₀ b ^ (2⁻¹ : ℝ) + liveCredit p n B (P * q) ^ (2⁻¹ : ℝ) := by
   let _ := p.params
@@ -145,7 +145,7 @@ theorem compressed_pruned (hA : Function.Injective A)
 the uncut contact residual by at most the same credit, on the joint load certificate. -/
 theorem contact_at_live (hA : Function.Injective A)
     (h : letI := p.params; CutGood p A (table w) (ys w) π (fs w))
-    (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit) (J : Set (@Storeₙ p.params M n)) :
+    (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit) (J : Set (@Storeₙ p.params M n)) :
     contactAtₙ π p A w us m₀ b J (clearAt π p A w) ^ (2⁻¹ : ℝ) ≤
       contactAtₙ π p A w us m₀ b J (fun _ _ _ ↦ Set.univ) ^ (2⁻¹ : ℝ) +
         liveCredit p n B (P * q) ^ (2⁻¹ : ℝ) := by
@@ -202,7 +202,7 @@ theorem flag_le_one (P : Prop) : flag P ≤ 1 := by
 outside the games; the joint load certificate is paid once by its failure probability:
 
 `√E[1_inj · compressed] ≤ √E[1_inj · pruned] + √((6 G W + G Kp + 38 t) L u) + √E[bad]`. -/
-theorem scan_world (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit) :
+theorem scan_world (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit) :
     (avg fun θ ↦ flag (Function.Injective (Aθ θ)) *
       compressedAtₙ (πθ θ) p (Aθ θ) (wθ p Tθ yθ fθ θ) us m₀ b) ^ (2⁻¹ : ℝ) ≤
       (avg fun θ ↦ flag (Function.Injective (Aθ θ)) *
@@ -228,7 +228,7 @@ theorem scan_world (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit) :
 /-- **The contact cut over any common world.** The readiness indicator (injective public words
 and the joint load certificate) is inserted before averaging and weakened to the injectivity flag
 on the uncut contact. -/
-theorem contact_world (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit)
+theorem contact_world (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit)
     (J : Θ → Set (@Storeₙ p.params M n)) :
     (avg fun θ ↦ flag (Function.Injective (Aθ θ) ∧
         CutGood p (Aθ θ) (Tθ θ) (yθ θ) (πθ θ) (fθ θ)) *
@@ -255,7 +255,7 @@ plus the contact residual of the pruned game, then
 `√E[1_inj · compressed] ≤ √E[1_inj · sec] + √E[1_inj · uncutContact] + 2 √S + √E[bad]`,
 
 `S = (6 G W + G Kp + 38 t) L u`, `W = P q`. -/
-theorem cut_world (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit)
+theorem cut_world (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit)
     (sec : Θ → ℝ≥0∞) (J : Θ → Set (@Storeₙ p.params M n))
     (hsplit : ∀ θ, Function.Injective (Aθ θ) → CutGood p (Aθ θ) (Tθ θ) (yθ θ) (πθ θ) (fθ θ) →
       prunedAtₙ (πθ θ) p (Aθ θ) (wθ p Tθ yθ fθ θ) us m₀ b ≤ sec θ +
@@ -319,7 +319,7 @@ theorem avg_bad_le :
 permutation, keys, with one failure cost `E_cut = cutCost p n`:
 
 `√E[1_inj · compressed] ≤ √E[1_inj · sec] + √E[1_inj · uncutContact] + 2 √S + √E_cut`. -/
-theorem cut_total (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit)
+theorem cut_total (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit)
     (sec : (Fin n → Table) → (Fin n → Word) → (Fin n → @Round p.params → X) →
       Equiv.Perm (X × Z) → JointKey → ℝ≥0∞)
     (J : (Fin n → Table) → (Fin n → Word) → (Fin n → @Round p.params → X) →

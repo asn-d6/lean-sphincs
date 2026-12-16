@@ -2,10 +2,11 @@ module
 
 public import Proof.Qrpm.Multi.Instances
 public import Proof.Qrpm.Multi.Tables.Work
+public import Proof.Qrpm.Multi.Closed
 import Proof.Qrpm.Multi.Security
-import Proof.Qrpm.Multi.Closed
+import Proof.Quantum.Multi.Compare
 
-/-! # Coherent estimates for one shared permutation, with either signing policy -/
+/-! # Coherent bounds with both individual counts at most `q` -/
 
 @[expose] public section
 
@@ -14,45 +15,26 @@ namespace leanSphincs.QuantumEstimates
 open QuantumGame Spec
 open scoped ENNReal
 
-variable {n P : ℕ}
+/-- On a full population the ledger covers `2^67` requests. Outside either room guard,
+the quadratic term alone bounds any subprobability. -/
+theorem countedCoherent (p : Profile) (P q : ℕ) (hP : 1 ≤ P)
+    (a : Multi.Adversary (2^40) P Parallel.CoherentPermutationPorts) :
+    Multi.rpmChoiceWinWithin p q q p.limit a ≤ Multi.Qrpm.countedBound p P q := by
+  by_cases h : q ≤ 2^67 ∧ 2 * P * q ≤ 2^151
+  · have ht : q ≤ 2^40 * 2^27 := h.1.trans (by decide)
+    exact (Multi.rpmSecure_widen p (Multi.Qrpm.secure_forecast p (2^40) q (2*P) ht) q a).trans
+      (min_le_of_right_le (Multi.Qrpm.counted_closed p hP h.2))
+  refine le_trans ?_ (Multi.Qrpm.counted_one p hP (by omega))
+  rw [Multi.rpmChoiceWinWithin_eq_stop, Multi.rpmChoiceWin, Multi.sampledWin_uniform]
+  exact avg_le fun _ ↦ Multi.winOf_le_one _ _ _
 
-theorem multiRpmChoiceWin_le (p : Profile) (q B : ℕ) (ht : B ≤ n * p.limit)
-    (a : Multi.Adversary n P Parallel.CoherentPermutationPorts) :
-    Multi.rpmChoiceWinWithin p q B p.limit a ≤ Multi.Qrpm.curve p n B (2 * P) q :=
-  Multi.rpmSecure_widen p (Multi.Qrpm.secure p n B (2 * P) ht) q a
-
-noncomputable def multiRpmScanTerm (mode : Multi.Qrpm.Mode) (P q : ℕ) : Profile → ℝ≥0∞
-  | .standard => Multi.Qrpm.c2 mode * (P : ℝ≥0∞) * q * 2^20
-  | .automated => Multi.Qrpm.c2 mode * (P : ℝ≥0∞) * q
-
-private theorem largestTier (p : Profile) (l : Multi.Policy) (mode : Multi.Qrpm.Mode)
-    (hn : 0 < n) (hu : n ≤ 2^40) (P q : ℕ) :
-    Multi.Qrpm.curve p n (Multi.cap p n l) (Parallel.Qrpm.slots mode P) q ≤
-      (Multi.Qrpm.c1 p l 3 mode * (P : ℝ≥0∞) * (q : ℝ≥0∞)^2 + multiRpmScanTerm mode P q p) /
-        2^160 + 1 / 2^12 := by
-  have scan : multiRpmScanTerm mode P q p =
-      Multi.Qrpm.c2 mode * (P : ℝ≥0∞) * q * Stopped.limit p := by
-    cases p
-    · simp only [multiRpmScanTerm, Stopped.limit, Nat.cast_pow, Nat.cast_ofNat]
-    · simp only [multiRpmScanTerm, Stopped.limit, Nat.cast_one, mul_one]
-  rw [scan, ENNReal.add_div, one_div]
-  simpa only [Nat.cast_mul, Nat.cast_pow, show Multi.Qrpm.floorBits 3 = 12 from rfl] using
-    (Multi.Qrpm.curve_closed p l 3 mode (P := P) (q := q) hn hu).trans (min_le_right ..)
-
-theorem multiQrpmCoherentBounds (p : Profile) (l : Multi.Policy) (hn : 0 < n) (hu : n ≤ 2^40)
-    (P q : ℕ) :
-    Multi.QrpmCoherentSecure p n P q (Multi.cap p n l) p.limit
-      ((Multi.Qrpm.c1 p l 3 .coherent * (P : ℝ≥0∞) * (q : ℝ≥0∞)^2 + multiRpmScanTerm .coherent P q p) /
-        2^160 + 1 / 2^12) ∧
-    (q ≤ 2^40 → P*q ≤ 2^Multi.Qrpm.depth40Exp p l .coherent →
-      Multi.QrpmCoherentSecure p n P q (Multi.cap p n l) p.limit (1 / 2)) := by
-  have ht : Multi.cap p n l ≤ n * p.limit := by
-    cases l with
-    | shared => exact Nat.le_mul_of_pos_left _ hn
-    | perUser => exact le_rfl
-  refine ⟨fun a ↦ (multiRpmChoiceWin_le p q _ ht a).trans (largestTier p l .coherent hn hu P q), ?_⟩
-  intro hq hw a
-  rw [one_div]
-  exact (multiRpmChoiceWin_le p q _ ht a).trans (Multi.Qrpm.curve_depth40_half_coherent p l hn hu hq hw)
+/-- At depth at most `2^40` the original fee allowance suffices. -/
+theorem countedCoherent_half (p : Profile) (P q : ℕ) (hq : q ≤ 2^40)
+    (hw : P*q ≤ 2^Multi.Qrpm.depth40Exp p)
+    (a : Multi.Adversary (2^40) P Parallel.CoherentPermutationPorts) :
+    Multi.rpmChoiceWinWithin p q q p.limit a ≤ 1 / 2 := by
+  have ht : q ≤ 2^40 * p.limit := hq.trans (by cases p <;> decide)
+  exact (Multi.rpmSecure_widen p (Multi.Qrpm.secure p (2^40) q (2*P) ht) q a).trans
+    (Multi.Qrpm.curve_depth40_half_coherent p hq hw)
 
 end leanSphincs.QuantumEstimates

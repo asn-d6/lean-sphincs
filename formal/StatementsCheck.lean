@@ -154,11 +154,12 @@ example : leanSphincs.Model.SignsWithin (leanSphincs.Spec.scheme leanSphincs.Spe
 /--
 info: leanSphincs.qrpmUnforgeabilityStandard : ∀ (P q : ℕ),
   leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 1 P 130687
-      (fun x => 130687) q (↑(5400 * P * q ^ 2 + 3456 * P * q * 2 ^ 20) / 2 ^ 160 + 3 / 2 ^ 56) ∧
+      {leanSphincs.Model.Quantum.QueryKind.direct} q
+      (↑(5400 * P * q ^ 2 + 3456 * P * q * 2 ^ 20) / 2 ^ 160 + 3 / 2 ^ 56) ∧
     (q ≤ 2 ^ 40 →
       P * q ≤ 2 ^ 108 →
         leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) 1 P
-          130687 (fun x => 130687) q (1 / 2))
+          130687 {leanSphincs.Model.Quantum.QueryKind.direct} q (1 / 2))
 -/
 #guard_msgs (whitespace := lax) in
 #check @leanSphincs.qrpmUnforgeabilityStandard
@@ -166,47 +167,42 @@ info: leanSphincs.qrpmUnforgeabilityStandard : ∀ (P q : ℕ),
 /--
 info: leanSphincs.qrpmUnforgeabilityAutomated : ∀ (P q : ℕ),
   leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) 1 P
-      33981680 (fun x => 33981680) q (↑(7776 * P * q ^ 2 + 3456 * P * q) / 2 ^ 160 + 3 / 2 ^ 56) ∧
+      33981680 {leanSphincs.Model.Quantum.QueryKind.direct} q
+      (↑(7776 * P * q ^ 2 + 3456 * P * q) / 2 ^ 160 + 3 / 2 ^ 56) ∧
     (q ≤ 2 ^ 40 →
       P * q ≤ 2 ^ 107 →
         leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) 1 P
-          33981680 (fun x => 33981680) q (1 / 2))
+          33981680 {leanSphincs.Model.Quantum.QueryKind.direct} q (1 / 2))
 -/
 #guard_msgs (whitespace := lax) in
 #check @leanSphincs.qrpmUnforgeabilityAutomated
 
 /--
 info: leanSphincs.multiUserQrpmUnforgeabilityStandard : ∀ (P q : ℕ),
-  (leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ 40) P
-        130687 (fun x => 130687) q (↑(7168 * P * q ^ 2 + 155526 * P * q * 2 ^ 20) / 2 ^ 160 + 1 / 2 ^ 12) ∧
-      (q ≤ 2 ^ 40 →
-        P * q ≤ 2 ^ 107 →
-          leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard)
-            (2 ^ 40) P 130687 (fun x => 130687) q (1 / 2))) ∧
+  1 ≤ P →
     leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard) (2 ^ 40) P
-        130687 (fun n => n * 130687) q (↑(768759040 * P * q ^ 2 + 155526 * P * q * 2 ^ 20) / 2 ^ 160 + 1 / 2 ^ 12) ∧
+        130687 {leanSphincs.Model.Quantum.QueryKind.direct, leanSphincs.Model.Quantum.QueryKind.sign} q
+        (↑(3994101571 * P * q ^ 2 + 155526 * P * q * 2 ^ 20) / 2 ^ 160 + 1 / 2 ^ 12) ∧
       (q ≤ 2 ^ 40 →
         P * q ≤ 2 ^ 91 →
           leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.standard)
-            (2 ^ 40) P 130687 (fun n => n * 130687) q (1 / 2))
+            (2 ^ 40) P 130687 {leanSphincs.Model.Quantum.QueryKind.direct, leanSphincs.Model.Quantum.QueryKind.sign} q
+            (1 / 2))
 -/
 #guard_msgs (whitespace := lax) in
 #check @leanSphincs.multiUserQrpmUnforgeabilityStandard
 
 /--
 info: leanSphincs.multiUserQrpmUnforgeabilityAutomated : ∀ (P q : ℕ),
-  (leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ 40) P
-        33981680 (fun x => 33981680) q (↑(9873 * P * q ^ 2 + 155526 * P * q) / 2 ^ 160 + 1 / 2 ^ 12) ∧
-      (q ≤ 2 ^ 40 →
-        P * q ≤ 2 ^ 107 →
-          leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated)
-            (2 ^ 40) P 33981680 (fun x => 33981680) q (1 / 2))) ∧
+  1 ≤ P →
     leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated) (2 ^ 40)
-        P 33981680 (fun n => n * 33981680) q (↑(69234809 * P * q ^ 2 + 155526 * P * q) / 2 ^ 160 + 1 / 2 ^ 12) ∧
+        P 33981680 {leanSphincs.Model.Quantum.QueryKind.direct, leanSphincs.Model.Quantum.QueryKind.sign} q
+        (↑(69235372 * P * q ^ 2 + 155526 * P * q) / 2 ^ 160 + 1 / 2 ^ 12) ∧
       (q ≤ 2 ^ 40 →
         P * q ≤ 2 ^ 94 →
           leanSphincs.Model.Quantum.StronglyUnforgeable (leanSphincs.Spec.scheme leanSphincs.Spec.Profile.automated)
-            (2 ^ 40) P 33981680 (fun n => n * 33981680) q (1 / 2))
+            (2 ^ 40) P 33981680 {leanSphincs.Model.Quantum.QueryKind.direct, leanSphincs.Model.Quantum.QueryKind.sign} q
+            (1 / 2))
 -/
 #guard_msgs (whitespace := lax) in
 #check @leanSphincs.multiUserQrpmUnforgeabilityAutomated
@@ -1076,6 +1072,32 @@ fun {α} width game E =>
 /-! Quantum strong unforgeability (`Model/Quantum/SufCma.lean`). -/
 
 /--
+info: inductive leanSphincs.Model.Quantum.QueryKind : Type
+number of parameters: 0
+constructors:
+leanSphincs.Model.Quantum.QueryKind.sign : leanSphincs.Model.Quantum.QueryKind
+leanSphincs.Model.Quantum.QueryKind.signTarget : leanSphincs.Model.Quantum.QueryKind
+leanSphincs.Model.Quantum.QueryKind.direct : leanSphincs.Model.Quantum.QueryKind
+-/
+#guard_msgs (whitespace := lax) in
+#print leanSphincs.Model.Quantum.QueryKind
+
+/--
+info: @[reducible] def leanSphincs.Model.Quantum.QueryCounts : Type :=
+leanSphincs.Model.Quantum.QueryKind → ℕ
+-/
+#guard_msgs (whitespace := lax) in
+#print leanSphincs.Model.Quantum.QueryCounts
+
+/--
+info: def leanSphincs.Model.Quantum.QueryCounts.work : leanSphincs.Model.Quantum.QueryCounts →
+  Finset leanSphincs.Model.Quantum.QueryKind → ℕ :=
+fun counts countingMode => ∑ kind ∈ countingMode, counts kind
+-/
+#guard_msgs (whitespace := lax) in
+#print leanSphincs.Model.Quantum.QueryCounts.work
+
+/--
 info: @[reducible] def leanSphincs.Model.Quantum.SigningOracle : ℕ → Type → Type → Quantum.QuantumOracleSpec :=
 fun numUsers Message Signature => leanSphincs.Model.Quantum.classicalOracle (Fin numUsers × Message) (Option Signature)
 -/
@@ -1099,11 +1121,9 @@ info: structure leanSphincs.Model.Quantum.GameResult : Type
 number of parameters: 0
 fields:
   leanSphincs.Model.Quantum.GameResult.won : Bool
-  leanSphincs.Model.Quantum.GameResult.directCalls : ℕ
-  leanSphincs.Model.Quantum.GameResult.signTotal : ℕ
-  leanSphincs.Model.Quantum.GameResult.signTarget : ℕ
+  leanSphincs.Model.Quantum.GameResult.counts : leanSphincs.Model.Quantum.QueryCounts
 constructor:
-  leanSphincs.Model.Quantum.GameResult.mk (won : Bool) (directCalls signTotal signTarget : ℕ) :
+  leanSphincs.Model.Quantum.GameResult.mk (won : Bool) (counts : leanSphincs.Model.Quantum.QueryCounts) :
     leanSphincs.Model.Quantum.GameResult
 -/
 #guard_msgs (whitespace := lax) in
@@ -1245,8 +1265,13 @@ fun {Seed PublicKey SecretKey Message Signature} [DecidableEq Message] [Decidabl
   have directCalls : ℕ := run.2.2
   let verified ← leanSphincs.Model.Quantum.runClassical (scheme.verify (publicKeys user) message signature)
   pure
-      { won := verified && decide (((user, message), some signature) ∉ transcript), directCalls := directCalls,
-        signTotal := transcript.length, signTarget := List.countP (fun entry => decide (entry.1.1 = user)) transcript }
+      { won := verified && decide (((user, message), some signature) ∉ transcript),
+        counts := fun kind =>
+          match kind with
+          | leanSphincs.Model.Quantum.QueryKind.direct => directCalls
+          | leanSphincs.Model.Quantum.QueryKind.sign => transcript.length
+          | leanSphincs.Model.Quantum.QueryKind.signTarget =>
+            List.countP (fun entry => decide (entry.1.1 = user)) transcript }
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.forgeryGame
@@ -1258,12 +1283,16 @@ info: def leanSphincs.Model.Quantum.advantage : {Seed PublicKey SecretKey Messag
       {numUsers : ℕ} →
         leanSphincs.Model.SignatureScheme Seed PublicKey SecretKey Message Signature →
           (width : ℕ) →
-            ℕ → ℕ → ℕ → leanSphincs.Model.Quantum.Adversary numUsers width PublicKey Message Signature → ENNReal :=
+            ℕ →
+              Finset leanSphincs.Model.Quantum.QueryKind →
+                ℕ → leanSphincs.Model.Quantum.Adversary numUsers width PublicKey Message Signature → ENNReal :=
 fun {Seed PublicKey SecretKey Message Signature} [DecidableEq Message] [DecidableEq Signature] {numUsers} scheme width
-    maxSignings maxTotalSignings q adversary =>
+    maxSignings countingMode q adversary =>
   leanSphincs.Model.Quantum.runWithRandomPermutation width
     (leanSphincs.Model.Quantum.forgeryGame scheme width adversary)
-    {r | r.won = true ∧ r.directCalls ≤ q ∧ r.signTarget ≤ maxSignings ∧ r.signTotal ≤ maxTotalSignings}
+    {r |
+      r.won = true ∧
+        r.counts.work countingMode ≤ q ∧ r.counts leanSphincs.Model.Quantum.QueryKind.signTarget ≤ maxSignings}
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.advantage
@@ -1273,14 +1302,14 @@ info: def leanSphincs.Model.Quantum.StronglyUnforgeable : {Seed PublicKey Secret
   [DecidableEq Message] →
     [DecidableEq Signature] →
       leanSphincs.Model.SignatureScheme Seed PublicKey SecretKey Message Signature →
-        ℕ → ℕ → ℕ → (ℕ → ℕ) → ℕ → ENNReal → Prop :=
+        ℕ → ℕ → ℕ → Finset leanSphincs.Model.Quantum.QueryKind → ℕ → ENNReal → Prop :=
 fun {Seed PublicKey SecretKey Message Signature} [DecidableEq Message] [DecidableEq Signature] scheme maxUsers width
-    maxSignings maxTotalSignings q bound =>
+    maxSignings countingMode q bound =>
   ∀ (numUsers : ℕ),
     1 ≤ numUsers →
       numUsers ≤ maxUsers →
         ∀ (adversary : leanSphincs.Model.Quantum.Adversary numUsers width PublicKey Message Signature),
-          leanSphincs.Model.Quantum.advantage scheme width maxSignings (maxTotalSignings numUsers) q adversary ≤ bound
+          leanSphincs.Model.Quantum.advantage scheme width maxSignings countingMode q adversary ≤ bound
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.StronglyUnforgeable

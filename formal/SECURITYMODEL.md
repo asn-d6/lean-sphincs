@@ -94,23 +94,20 @@ of `numUsers` users samples its seed independently from `scheme.sampleSeed`. In 
 [permutation round](Model/Quantum/RandomPermutationModel.lean) the adversary queries `P` slots in
 parallel, choosing forward (`π`) or inverse (`π⁻¹`) coherently in superposition with XOR response
 registers. Signing requests are classical (every request counts, including repeats and `none`).
-Depth `q` counts only the adversary's permutation rounds (`P · q` counts available query slots,
-not quantum gates); honest keygen, signing, and verification calls are not charged to `q`. As in
-the classical game, `maxSignings` applies only to the forged user (`signTarget`), while
-`maxTotalSignings` caps total signing requests across all users (`signTotal`), so non-target users
-may exceed `maxSignings` as long as total signing requests stay within `maxTotalSignings`. All
-budgets are part of the winning event (unconditioned).
+The winning run must meet both the work budget `q` and the signing cap for the forged user.
+Neither budget conditions the probability on success or on staying within the budget.
 
-| Setting | Profile | Forged user / total signing cap | General bound for all `(P, q)` | Work `P · q` at `q ≤ 2^40` (`≤ 1/2`) |
-|---|---|---|---|---:|
-| Single-user (`1`) | `standard` | `130,687` / `130,687` | `(5400 · P · q² + 3456 · P · q · 2^20) / 2^160 + 3 / 2^56` | `2^108` |
-| Single-user (`1`) | `automated` | `33,981,680` / `33,981,680` | `(7776 · P · q² + 3456 · P · q) / 2^160 + 3 / 2^56` | `2^107` |
-| Multi-user (`≤ 2^40`) | `standard` | `130,687` / `130,687` | `(7,168 · P · q² + 155,526 · P · q · 2^20) / 2^160 + 1 / 2^12` | `2^107` |
-| Multi-user (`≤ 2^40`) | `standard` | `130,687` / `n · 130,687` | `(768,759,040 · P · q² + 155,526 · P · q · 2^20) / 2^160 + 1 / 2^12` | `2^91` |
-| Multi-user (`≤ 2^40`) | `automated` | `33,981,680` / `33,981,680` | `(9,873 · P · q² + 155,526 · P · q) / 2^160 + 1 / 2^12` | `2^107` |
-| Multi-user (`≤ 2^40`) | `automated` | `33,981,680` / `n · 33,981,680` | `(69,234,809 · P · q² + 155,526 · P · q) / 2^160 + 1 / 2^12` | `2^94` |
+* Single-user `{.direct}` counts only quantum rounds. Signing requests are limited separately.
+* Multi-user `{.direct, .sign}` counts each quantum round and each signing request to **any**
+  user as one unit of `q`. Only the forged user has a separate signing cap. For `P ≥ 1`, `P · q`
+  therefore bounds the number of parallel query slots, not the number of quantum gates.
 
-The additive floors (`3 / 2^56` single-user, `1 / 2^12` multi-user at `2^40` users) are
-query-independent proof artifacts absorbing honest-party calls and sponge collision error, not
-attacks. The `1/2` thresholds at `q ≤ 2^40` are evaluated directly on the underlying un-expanded
-amplitude curves.
+The last column gives a sufficient work bound for success probability at most `1/2` when
+`q ≤ 2^40`. These guarantees use the unexpanded estimates, not the larger polynomial bounds.
+
+| Users | Profile | Forged-user signing cap | Success probability at most | `P · q` at most |
+|---|---|---:|---|---:|
+| 1 | `standard` | 130,687 | `(5,400 · P · q² + 3,456 · P · q · 2^20) / 2^160 + 3 / 2^56` | `2^108` |
+| 1 | `automated` | 33,981,680 | `(7,776 · P · q² + 3,456 · P · q) / 2^160 + 3 / 2^56` | `2^107` |
+| `≤ 2^40` | `standard` | 130,687 | `(3,994,101,571 · P · q² + 155,526 · P · q · 2^20) / 2^160 + 1 / 2^12` | `2^91` |
+| `≤ 2^40` | `automated` | 33,981,680 | `(69,235,372 · P · q² + 155,526 · P · q) / 2^160 + 1 / 2^12` | `2^94` |

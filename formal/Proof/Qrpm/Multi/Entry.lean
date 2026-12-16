@@ -435,7 +435,7 @@ under the ceiling `C` with `c` further calls and `s` attempts. -/
 theorem validJ_startJ (hi : Function.Injective (Pages.capJ π p A T y f))
     (hB : DeployTrial.OffW (regJ π p A T y t) (Pages.fullJ π p A T y f)) {C c s : ℕ}
     (hC : (regJ π p A T y t).1.card + (regJ π p A T y t).2.1.card + (regJ π p A T y t).2.2.card +
-      c + Book.calls p s ≤ C) (hs : s * limit p ≤ 2^77) :
+      c + Book.calls p s ≤ C) (hs : s * limit p ≤ 2^87) :
     Pages.ValidJ π p A T y f t (regJ π p A T y t) C c (fun _ ↦ @Journal.start p.params) []
       (fun _ ↦ none) s (startJ π p A T y f t m₀) :=
   Pages.validJ_start hi hB ((startJ_support hi).imp fun _ h ↦ h.1) startJ_fixed startJ_total
@@ -449,14 +449,13 @@ theorem validJ_startJ_budget (hi : Function.Injective (Pages.capJ π p A T y f))
     Pages.ValidJ π p A T y f t (regJ π p A T y t) (2^155) (6 * P * q)
       (fun _ ↦ @Journal.start p.params) [] (fun _ ↦ none) (Multi.attempts p n B)
       (startJ π p A T y f t m₀) := by
-  have ha : Multi.attempts p n B ≤ n * p.limit := min_le_right _ _
-  have hl : p.limit ≤ 2^26 := by cases p <;> decide
+  have ha : Multi.attempts p n B ≤ n * 2^27 := min_le_right _ _
   have hm : (regJ π p A T y t).1.card + (regJ π p A T y t).2.1.card +
       (regJ π p A T y t).2.2.card ≤ 2^92 :=
     card_regJ_le.trans (by have := Nat.mul_le_mul_right (2^50) hn; omega)
-  have hs : Multi.attempts p n B ≤ 2^66 :=
-    ha.trans ((Nat.mul_le_mul hn hl).trans_eq (by norm_num))
-  refine validJ_startJ hi hB (Pages.room_arithJ (p := p) hm ?_ hs) (Pages.pages_start hn ha)
+  have hs : Multi.attempts p n B ≤ 2^67 :=
+    ha.trans ((Nat.mul_le_mul_right _ hn).trans_eq (by norm_num))
+  refine validJ_startJ hi hB (Pages.room_arithJ (p := p) hm ?_ hs) (Pages.pages_start hs)
   rw [Nat.mul_assoc]
   omega
 

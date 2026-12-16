@@ -24,7 +24,7 @@ theorem public_forecast {a : Adversary n P Parallel.Rpm} (ha : Capped a q B p.li
     (h : 0 < n → n ≤ 2^40 → P * q ≤ 2^151 → ∀ b : Adversary n P Parallel.Rpm,
       Capped b q B p.limit → monitoredJ p b ^ (2⁻¹ : ℝ) ≤
         residual p n B P q + groupedRow p n B P q + projectionRow p n) :
-    rpmWin p a ≤ min 1 (rawAt p n B P q (forecastPrice p n B)) := by
+    rpmWin p a ≤ min 1 (amendedRaw p n B P q (forecastPrice p n B)) := by
   have h1 : rpmWin p a ≤ 1 := by
     rw [rpmWin_eq, permutationWin]
     exact avg_le fun _ ↦ avg_le fun _ ↦ winOf_le_one _ _ _

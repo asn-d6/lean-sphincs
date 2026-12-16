@@ -17,7 +17,7 @@ price over `N` independent streams of `r` views is `Cover.coverMax` (`coverMax_e
 maximum of the expectations.
 
 **Initial prices.** For a profile `p`, population `n` and total signing cap `B`, with
-`t = min B (n * s)`:
+`s = p.limit` and `t = min B (n * 2^27)`:
 
 * `poolPrice p n B = streamPrice t`, the pooled forecast;
 * `sepPrice p n = coverMax Fors.Covers 30 b n s`, the separate forecast (17 trees of height 10);
@@ -123,10 +123,12 @@ def keptBits : Profile → ℕ
 
 theorem limit_pos (p : Profile) : 0 < p.limit := by cases p <;> decide
 
-/-- The pooled initial price: one stream of `t = min B (n s)` views. -/
+theorem limit_le_room (p : Profile) : p.limit ≤ 2^27 := by cases p <;> decide
+
+/-- The pooled initial price: one stream of `t = min B (n * 2^27)` views. -/
 noncomputable def poolPrice (p : Profile) (n B : ℕ) : ℝ≥0∞ :=
   letI := p.params
-  streamPrice (min B (n * p.limit))
+  streamPrice (min B (n * 2^27))
 
 /-- The separate initial price: the expected maximum over `n` streams of `s` views. -/
 noncomputable def sepPrice (p : Profile) (n : ℕ) : ℝ≥0∞ :=
@@ -178,13 +180,13 @@ theorem forecastPrice_ne_top (p : Profile) (n B : ℕ) : forecastPrice p n B ≠
     (forecastPrice_le_landing p n B)
 
 /-- One stream of at most `s` views has at most the single-key certified price. -/
-theorem poolPrice_le_priceBound (p : Profile) {n B : ℕ} (ht : min B (n * p.limit) ≤ p.limit) :
+theorem poolPrice_le_priceBound (p : Profile) {n B : ℕ} (ht : min B (n * 2^27) ≤ p.limit) :
     poolPrice p n B ≤ Curves.priceBound p := by
   cases p
   · exact streamPrice_standard_le_of_le ht
   · exact streamPrice_automated_le_of_le ht
 
-theorem poolPrice_zero (p : Profile) {n B : ℕ} (ht : min B (n * p.limit) = 0) : poolPrice p n B = 0 := by
+theorem poolPrice_zero (p : Profile) {n B : ℕ} (ht : min B (n * 2^27) = 0) : poolPrice p n B = 0 := by
   unfold poolPrice
   rw [ht]
   exact @streamPrice_zero p.params
@@ -269,8 +271,8 @@ theorem sepPrice_le_tierPrice (p : Profile) (k : Fin 4) {n : ℕ} (hn : n ≤ 2 
 
 /-- **The certified initial price**, a majorant of `d★`. -/
 noncomputable def certPrice (p : Profile) (n B : ℕ) : ℝ≥0∞ :=
-  if min B (n * p.limit) = 0 then 0
-  else if min B (n * p.limit) ≤ p.limit then Curves.priceBound p
+  if min B (n * 2^27) = 0 then 0
+  else if min B (n * 2^27) ≤ p.limit then Curves.priceBound p
   else if n ≤ 2 ^ 40 then tierPrice p (tierAt n)
   else forecastPrice p n B
 
@@ -308,7 +310,7 @@ theorem certPrice_ne_top (p : Profile) (n B : ℕ) : certPrice p n B ≠ ⊤ := 
 
 /-- **Shared endpoint**: `t = s` and the single-key certificate. -/
 theorem certPrice_shared (p : Profile) {n : ℕ} (hn : 0 < n) : certPrice p n p.limit = Curves.priceBound p := by
-  have ht : min p.limit (n * p.limit) = p.limit := min_eq_left (Nat.le_mul_of_pos_left _ hn)
+  have ht : min p.limit (n * 2^27) = p.limit := min_eq_left ((limit_le_room p).trans (Nat.le_mul_of_pos_left _ hn))
   unfold certPrice
   rw [ht, ite_eq_right (limit_pos p).ne', ite_eq_left le_rfl]
 
@@ -318,14 +320,14 @@ theorem certPrice_perUser (p : Profile) (k : Fin 4) :
   have h1 : 1 < 2 ^ (10 * (k.val + 1)) := Nat.one_lt_two_pow (by omega)
   have hs := limit_pos p
   unfold certPrice
-  rw [min_self, ite_eq_right (Nat.mul_ne_zero (by positivity) hs.ne'),
+  rw [min_eq_left (Nat.mul_le_mul_left _ (limit_le_room p)), ite_eq_right (Nat.mul_ne_zero (by positivity) hs.ne'),
     ite_eq_right (not_le.2 (lt_mul_left hs h1)),
     ite_eq_left (Nat.pow_le_pow_right (by norm_num) (by omega)), tierAt_users]
 
 /-- **Monotone in the cap** below `2^40` users. -/
 theorem certPrice_mono (p : Profile) {n : ℕ} (hn : n ≤ 2 ^ 40) : Monotone (certPrice p n) := by
   intro B B' hB
-  have ht : min B (n * p.limit) ≤ min B' (n * p.limit) := min_le_min_right _ hB
+  have ht : min B (n * 2^27) ≤ min B' (n * 2^27) := min_le_min_right _ hB
   unfold certPrice
   split_ifs <;> first
     | exact zero_le

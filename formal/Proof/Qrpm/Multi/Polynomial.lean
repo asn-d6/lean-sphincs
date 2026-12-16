@@ -1,90 +1,105 @@
 module
 
-public import Proof.Qrpm.Multi.Tables.Data
+public import Proof.Qrpm.Multi.Arithmetic
+public import Proof.Quantum.Multi.Tiers
 
 @[expose] public section
 
 /-!
-# Polynomial form of a row
+# Counting signing requests together with coherent rounds
 
-`(a + b + c)² ≤ 3 a² + 3 b² + 3 c²` on the three amplitudes of `ampAt`, with `3 k a(d)² ≤ c1`,
-`3 · 161² k = c2` and `3 n / 2^54 ≤ 2^-floorBits` checked on integers. Beyond the work guard the
-depth term alone is at least one, since `512 k ≤ c1`.
+For a work budget `q`, the signer spends at most `q * fSign p` in amplitude, even when the
+number of requests exceeds the total allowed by the population table. For positive width this
+fits the same `q √P / 2^80` scale as the coherent layers. The resulting squared coefficient is
+rounded only once, up to the next integer.
 -/
 
 namespace leanSphincs.QuantumGame.Multi.Qrpm
 
-open Spec Stopped Curves Parallel.Certificate
-open Multi.Tables (rowPrice users_pos sq_add_three_le)
+open Spec Stopped Curves
 open scoped ENNReal
 
-namespace Tables
+/-- Integer ceiling of `3 (√2 a(d) + 2^80 fSign)²` at the largest tier. -/
+def countedCoeff : Profile → ℕ
+  | .standard => 3_994_101_571
+  | .automated => 69_235_372
 
-theorem polyTest_valid (p : Profile) (l : Policy) (k : Fin 4) (mode : Mode) :
-    polyTest p l k mode = true := by
-  cases p <;> cases l <;> fin_cases k <;> cases mode <;> decide +kernel
+private theorem coeff_le (p : Profile) {d : ℝ≥0∞} (hd : d ≤ tierPrice p 3) :
+    3 * (coeffAt d * (2 : ℝ≥0∞) ^ (2⁻¹ : ℝ) + 2^80 * fSign p)^2 ≤ countedCoeff p := by
+  have hs : (2 : ℝ≥0∞) ^ (2⁻¹ : ℝ) ≤ 1414213562374 / 10^12 :=
+    root_le_of_le_sq (by ennreal_num)
+  let r : Profile → ℕ := fun p ↦ if p = .standard then 1883716328813206 else 563321697999909
+  have hr : (6 * (1 + 2^160 * tierPrice p 3 + (2^8)⁻¹)) ^ (2⁻¹ : ℝ) ≤ (r p : ℝ≥0∞) / 10^12 := by
+    apply root_le_of_le_sq
+    cases p
+    · rw [show tierPrice .standard 3 = (564 : ℝ≥0∞) / (1000 * 2^140) from rfl,
+        show r .standard = 1883716328813206 from rfl]
+      ennreal_num
+    · rw [show tierPrice .automated 3 = (807 : ℝ≥0∞) / (1000 * 2^144) from rfl,
+        show r .automated = 563321697999909 from rfl]
+      ennreal_num
+  have hc : coeffAt d ≤ 17 + (2^25)⁻¹ + 6 * ((r p : ℝ≥0∞) / 10^12) :=
+    (coeffAt_mono hd).trans (add_le_add le_rfl (mul_le_mul' le_rfl hr))
+  calc _ ≤ 3 * ((17 + (2^25)⁻¹ + 6 * ((r p : ℝ≥0∞) / 10^12)) * (1414213562374 / 10^12) +
+        2^80 * fSign p)^2 := by gcongr
+    _ ≤ _ := by
+      cases p <;> simp only [r, fSign, countedCoeff, limit,
+        reduceCtorEq, ↓reduceIte] <;> ennreal_num
 
-theorem slots_eq (mode : Mode) (P : ℕ) :
-    Parallel.Qrpm.slots mode P = Parallel.Qrpm.slots mode 1 * P := by
-  cases mode <;> simp [Parallel.Qrpm.slots]
+/-- The polynomial envelope for the combined counting mode. -/
+noncomputable def countedBound (p : Profile) (P q : ℕ) : ℝ≥0∞ :=
+  ((countedCoeff p * P * q^2 + 155526 * P * q * limit p : ℕ) : ℝ≥0∞) / 2^160 + 1 / 2^12
 
-theorem c2_eq (mode : Mode) (P : ℕ) : c2 mode * P = 77763 * Parallel.Qrpm.slots mode P := by
-  cases mode
-  · rfl
-  · simp only [c2, Parallel.Qrpm.slots]; ring
+/-- Crossing either the signing-room or the physical-work ceiling makes the polynomial trivial. -/
+theorem counted_one (p : Profile) {P q : ℕ} (hP : 1 ≤ P)
+    (h : 2^67 < q ∨ 2 * P * q > 2^151) : 1 ≤ countedBound p P q := by
+  have hc : 2^26 ≤ countedCoeff p := by cases p <;> decide
+  have hu : 2^160 ≤ countedCoeff p * P * q^2 := by
+    rcases h with hq | hw
+    · calc (2 : ℕ)^160 = 2^26 * 1 * (2^67)^2 := by norm_num
+        _ ≤ _ := by gcongr
+    · have hq : 1 ≤ q := Nat.pos_of_ne_zero fun hz ↦ by simp [hz] at hw
+      have hpq : 2^150 ≤ P*q := by rw [Nat.mul_assoc] at hw; omega
+      calc (2 : ℕ)^160 = 2^10 * 2^150 * 1 := by norm_num
+        _ ≤ countedCoeff p * (P*q) * q := Nat.mul_le_mul
+          (Nat.mul_le_mul (by omega) hpq) hq
+        _ = _ := by ring
+  unfold countedBound
+  refine le_trans ?_ le_self_add
+  rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)), one_mul]
+  exact_mod_cast hu.trans (Nat.le_add_right _ _)
 
-/-- The polynomial envelope of a row, in the useful range. -/
-theorem row_closed (p : Profile) (l : Policy) (k : Fin 4) (mode : Mode) {P q : ℕ}
-    (hw : Parallel.Qrpm.slots mode P * q ≤ 2^151) :
-    rowRaw p l k (Parallel.Qrpm.slots mode P) q ≤ (↑(c1 p l k mode * P * q^2) : ℝ≥0∞) / 2^160 +
-      ↑(c2 mode * P * q * limit p) / 2^160 + ((2 : ℝ≥0∞)^(floorBits k))⁻¹ := by
-  have h := polyTest_valid p l k mode
-  simp only [polyTest, decide_eq_true_eq] at h
-  obtain ⟨hc, -, hf⟩ := h
-  set km := Parallel.Qrpm.slots mode 1
-  set c := coeffAt (rowPrice p l k)
-  have ha : 3 * (km : ℝ≥0∞) * c ^ 2 ≤ c1 p l k mode := by
-    calc 3 * (km : ℝ≥0∞) * c ^ 2 ≤ 3 * km * dyad (aHi p l k) 208 ^ 2 := by
-          gcongr; exact (coeff_bracket p l k).2
-      _ = dyad (3 * km * aHi p l k ^ 2) 416 := by
-          rw [dyad_sq, ← Nat.cast_ofNat (n := 3), ← Nat.cast_mul, dyad_mul]
-      _ ≤ dyad (c1 p l k mode) 0 := dyad_le.mpr (by rw [pow_zero, mul_one]; exact hc)
-      _ = _ := by simp [dyad]
-  have hm : ((Parallel.Qrpm.slots mode P : ℕ) : ℝ≥0∞) = km * P := by
-    rw [slots_eq, Nat.cast_mul]
-  have e160 : ((2 : ℝ≥0∞) ^ 80) ^ 2 = 2 ^ 160 := by rw [← pow_mul]
-  rw [rowRaw, rawAt_of_range p _ _ (users_pos k) (users_le k) hw, ampAt, floor_amp]
-  refine (sq_add_three_le ..).trans (add_le_add (add_le_add ?_ ?_) ?_)
-  · rw [div_eq_mul_inv, mul_pow, mul_pow, mul_pow, Grades.sq_rpow_inv_two, ← ENNReal.inv_pow, e160,
-      hm]
-    calc _ = 3 * (km : ℝ≥0∞) * c ^ 2 * (P * (q : ℝ≥0∞) ^ 2 * (2^160)⁻¹) := by ring
-      _ ≤ c1 p l k mode * (P * (q : ℝ≥0∞) ^ 2 * (2^160)⁻¹) := by gcongr
+/-- The unexpanded estimate pays for at most `q` rounds and at most `q` signatures. -/
+theorem counted_poly (p : Profile) {P q : ℕ} (hP : 1 ≤ P) {d : ℝ≥0∞}
+    (hd : d ≤ tierPrice p 3) :
+    (ampAt p (2^40) (2*P) q d + q * fSign p)^2 ≤ countedBound p P q := by
+  let r := (P : ℝ≥0∞) ^ (2⁻¹ : ℝ)
+  let a := coeffAt d * (2 : ℝ≥0∞) ^ (2⁻¹ : ℝ) + 2^80 * fSign p
+  have hqr : (q : ℝ≥0∞) * fSign p ≤ q * fSign p * r := le_mul_of_one_le_right' (one_le_root hP)
+  have he : (2 : ℝ≥0∞)^80 * (2^80)⁻¹ = 1 := ENNReal.mul_inv_cancel (by positivity) (by finiteness)
+  have h : ampAt p (2^40) (2*P) q d + q * fSign p ≤ a * q * r / 2^80 +
+      161 * (((2 * P * q * limit p : ℕ) : ℝ≥0∞) * (2^160)⁻¹) ^ (2⁻¹ : ℝ) +
+      ((2^40 : ℕ) : ℝ≥0∞) ^ (2⁻¹ : ℝ) * (2^27)⁻¹ := by
+    refine (add_le_add le_rfl hqr).trans_eq ?_
+    unfold ampAt a r
+    rw [Nat.cast_mul 2 P, Nat.cast_ofNat, root_mul 2 (P : ℝ≥0∞),
+      ← mul_one ((q : ℝ≥0∞) * fSign p * _), ← he]
+    simp only [div_eq_mul_inv]
+    ring
+  refine (pow_le_pow_left' h 2).trans ((Multi.Tables.sq_add_three_le ..).trans ?_)
+  unfold countedBound
+  rw [Nat.cast_add, ENNReal.add_div]
+  refine add_le_add (add_le_add ?_ ?_) ?_
+  · rw [div_eq_mul_inv, mul_pow, mul_pow, mul_pow, show r^2 = P from Grades.sq_rpow_inv_two _,
+      ← ENNReal.inv_pow, ← pow_mul, show 80 * 2 = 160 from rfl]
+    calc _ = 3 * a^2 * (P * (q : ℝ≥0∞)^2 * (2^160)⁻¹) := by ring
+      _ ≤ countedCoeff p * (P * (q : ℝ≥0∞)^2 * (2^160)⁻¹) := mul_le_mul' (coeff_le p hd) le_rfl
       _ = _ := by push_cast; simp only [div_eq_mul_inv]; ring
-  · rw [mul_pow, Grades.sq_rpow_inv_two, c2_eq]
+  · rw [mul_pow, Grades.sq_rpow_inv_two]
     push_cast
     simp only [div_eq_mul_inv]
     exact le_of_eq (by ring)
-  · rw [dyad_sq, show 2 * 288 = 576 from rfl, ← Nat.cast_ofNat (n := 3), dyad_mul, ← one_div, ← Nat.cast_one (R := ℝ≥0∞)]
-    exact dyad_le.mpr (by rw [one_mul]; exact hf)
-
-/-- Beyond the work guard the depth term alone is at least one. -/
-theorem one_le_poly (p : Profile) (l : Policy) (k : Fin 4) (mode : Mode) {P q : ℕ}
-    (hw : 2^151 < Parallel.Qrpm.slots mode P * q) :
-    1 ≤ (↑(c1 p l k mode * P * q^2) : ℝ≥0∞) / 2^160 := by
-  have h := polyTest_valid p l k mode
-  simp only [polyTest, decide_eq_true_eq] at h
-  have hc := h.2.1
-  rw [slots_eq] at hw
-  have hq : 1 ≤ q := Nat.pos_of_ne_zero fun h0 => by simp [h0] at hw
-  have hn : 2^160 ≤ c1 p l k mode * P * q^2 := calc
-    2^160 = 512 * 2^151 := by norm_num
-    _ ≤ 512 * (Parallel.Qrpm.slots mode 1 * P * q) := Nat.mul_le_mul_left _ hw.le
-    _ = 512 * Parallel.Qrpm.slots mode 1 * (P * q) * 1 := by ring
-    _ ≤ c1 p l k mode * (P * q) * q := Nat.mul_le_mul (Nat.mul_le_mul_right _ hc) hq
-    _ = _ := by ring
-  rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)), one_mul]
-  exact_mod_cast hn
-
-end Tables
+  · rw [mul_pow, Grades.sq_rpow_inv_two]
+    ennreal_num
 
 end leanSphincs.QuantumGame.Multi.Qrpm

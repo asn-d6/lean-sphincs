@@ -29,9 +29,9 @@ theorem issues_of_usable {n : ℕ} (P : ℕ) {M : Type} [Fintype M] [DecidableEq
 /-- Direct parallel permutation access at the tighter adaptive forecast price. The counted
 game is the uncounted game of adversaries bounded on all paths (`Secure.of_bounded`); the
 stop is applied once, before any parallel request is expanded. -/
-theorem secure_forecast (p : Profile) (n B P : ℕ) (ht : B ≤ n * p.limit) :
+theorem secure_forecast (p : Profile) (n B P : ℕ) (ht : B ≤ n * 2^27) :
     Secure n P Parallel.Rpm (uniform (PermWorld n)) (permutations P) (permHonest p) B p.limit
-      (fun q ↦ min 1 (rawAt p n B P q (forecastPrice p n B))) :=
+      (fun q ↦ min 1 (amendedRaw p n B P q (forecastPrice p n B))) :=
   Secure.of_bounded fun _ _ ha ↦ public_forecast p ⟨ha, ht⟩ fun h₀ hn hw b hb ↦ by
     let us : Req → Mark Unit := fun _ _ _ u _ ↦ u
     let m₀ : Fin n → Unit := fun _ ↦ ()
@@ -44,6 +44,9 @@ with arbitrary width and depth, at the public certified price. -/
 theorem secure (p : Profile) (n B P : ℕ) (ht : B ≤ n * p.limit) :
     Secure n P Parallel.Rpm (uniform (PermWorld n)) (permutations P) (permHonest p) B p.limit
       (curve p n B P) :=
-  fun q a ↦ (secure_forecast p n B P ht q a).trans (forecast_le_curve p n B P q)
+  fun q a ↦ by
+    have h := secure_forecast p n B P (ht.trans (Nat.mul_le_mul_left n (limit_le_room p))) q a
+    simp only [amendedRaw, extraFee, ite_eq_left ht, add_zero] at h
+    exact h.trans (forecast_le_curve p n B P q)
 
 end leanSphincs.QuantumGame.Multi.Qrpm

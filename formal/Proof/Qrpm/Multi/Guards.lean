@@ -11,7 +11,7 @@ public import Proof.Qrpm.Multi.Counts
 The guards exclude the actual frozen middle rates and capacities of all users (`frozenRates`,
 `frozenCaps`, at most `n 2^64 ≤ 2^104`), the static trial sites of all users (`trialRates`,
 `trialCaps`, at most `n 2^50 ≤ 2^90`) and the whole common saved history (`cutSaved`, at most
-`2^77`), hence at most `2^105` sites per set (`guard_card`). Every reachable page fits `2^77`
+`2^87`), hence at most `2^105` sites per set (`guard_card`). Every reachable page fits `2^87`
 calls, so its cells are excluded (`guard_saved`). With the selected user's scalar `2^76` allowance
 and grade `≤ 2^156`, the guards miss at most `guardFee = 2^-352` per read (`misses`).
 -/
@@ -76,16 +76,16 @@ private theorem card_sites {α : Type} [DecidableEq α] {s v : Finset α} (h : F
     ((Finset.card_union_le _ _).trans (Nat.add_le_add hs hv))
     (card_cutSaved_le h)).trans (by norm_num))
 
-/-- **At most `2^105` sites per set**: `2^104 + 2^90 + 2^77 ≤ 2^105`. -/
+/-- **At most `2^105` sites per set**: `2^104 + 2^90 + 2^87 ≤ 2^105`. -/
 theorem guard_card (hn : n ≤ 2^40) (h : Hist) :
     (guardX π p A T y f t h).card ≤ 2^105 ∧ (guardZ π p A T y f t h).card ≤ 2^105 := by
   have hf := frozen_card π p A T y f hn
   have ht := trial_card π p A T y t hn
   exact ⟨card_sites h.1 hf.1 ht.1, card_sites h.2 hf.2 ht.2⟩
 
-/-- **No reachable page is erased**: the cut is the identity on every page of at most `2^77`
+/-- **No reachable page is erased**: the cut is the identity on every page of at most `2^87`
 calls, far beyond the scalar cutoff `2^38`. -/
-theorem guard_saved {L : List Trial.Call} (h : L.length ≤ 2^77) :
+theorem guard_saved {L : List Trial.Call} (h : L.length ≤ 2^87) :
     (Trial.pageReg π L).2.2 ⊆ guardX π p A T y f t (initialHist π L) ∧
     (Trial.pageReg π L).1 ⊆ guardZ π p A T y f t (initialHist π L) := by
   unfold guardX guardZ

@@ -15,16 +15,17 @@ coherently in each slot), and makes classical signing requests for any user. It 
 a user, a message, and a verifying signature that the signing oracle never returned for that user
 and message on the same run.
 
-Depth `q` counts only the adversary's permutation rounds (each round evaluates `width` slots in
-parallel). Honest key generation, signing, and verification calls are not charged to `q`.
-`maxSignings` limits signing requests for the forged user only (`signTarget`), while
-`maxTotalSignings` limits total signing requests across all users (`signTotal`).
+The game returns whether the adversary wins and a count for each kind of work of the run
+(`QueryKind`). A counting mode is a set of kinds: the work of a run in that mode is the sum of its
+counts of these kinds. Security in a mode, up to `maxSignings` signatures, bounds for every
+adversary the probability that it wins with work at most `q` in that mode and with at most
+`maxSignings` signing requests for the user of the forgery (`signTarget`).
 
 ## External dependencies
 
 Beyond `Model/Quantum/RandomPermutationModel.lean`, this module depends on:
 - **VCVio**: `QuantumOracleSpec`, `QReg`, `QComp`, `QComp.act`, `QComp.pi`, `SubInstrument.relabel`.
-- **Mathlib**: `ENNReal`.
+- **Mathlib**: `ENNReal`, `Finset`, `Finset.sum`.
 -/
 
 @[expose] public section
@@ -33,6 +34,24 @@ open _root_.Quantum
 open scoped ENNReal
 
 namespace leanSphincs.Model.Quantum
+
+/-- The kinds of work that the quantum game counts. -/
+inductive QueryKind where
+  /-- All classical signing requests across all users, including repeats and failures. -/
+  | sign
+  /-- Classical signing requests for the user of the forgery only. -/
+  | signTarget
+  /-- The adversary's quantum permutation rounds (each round evaluates `width` slots in parallel). -/
+  | direct
+deriving DecidableEq
+
+/-- A count for each kind of work. -/
+abbrev QueryCounts := QueryKind → ℕ
+
+/-- The work of a run in the counting mode `countingMode`: the sum of its counts of the kinds in
+`countingMode`. -/
+def QueryCounts.work (counts : QueryCounts) (countingMode : Finset QueryKind) : ℕ :=
+  ∑ kind ∈ countingMode, counts kind
 
 variable {Seed PublicKey SecretKey Message Signature : Type}
 
@@ -53,12 +72,9 @@ abbrev Adversary (numUsers width : ℕ) (PublicKey Message Signature : Type) :=
 structure GameResult where
   /-- Whether the forgery verifies under the chosen user's public key and is fresh. -/
   won : Bool
-  /-- The adversary's permutation rounds, not the number of slots or honest calls. -/
-  directCalls : ℕ
-  /-- All signing requests across all users, including repeats and requests returning `none`. -/
-  signTotal : ℕ
-  /-- Signing requests for the user of the forgery only, including repeats and failures. -/
-  signTarget : ℕ
+  /-- The work of the run, for each kind; `sign` is summed over all users, and `signTarget` counts
+  the signing requests for the user of the forgery only. -/
+  counts : QueryCounts
 
 /-- Run the adversary with its signing requests answered by `scheme.sign` (over the shared random
 permutation), forwarding its quantum permutation rounds, counting those rounds, and recording every
@@ -117,35 +133,36 @@ noncomputable def forgeryGame [DecidableEq Message] [DecidableEq Signature] {num
   let verified ← runClassical (scheme.verify (publicKeys user) message signature)
   return {
     won := verified && decide (((user, message), some signature) ∉ transcript)
-    directCalls := directCalls
-    signTotal := transcript.length
-    signTarget := transcript.countP fun entry ↦ decide (entry.1.1 = user) }
+    counts := fun kind ↦ match kind with
+      | .direct => directCalls
+      | .sign => transcript.length
+      | .signTarget => transcript.countP fun entry ↦ decide (entry.1.1 = user) }
 
-/-- The probability of winning within `q` permutation rounds, at most `maxSignings` signing
-requests for the user of the forgery (`signTarget`), and at most `maxTotalSignings` signing
-requests across all users (`signTotal`), over a uniform random permutation and independent user
-seeds. -/
+/-- The probability that the adversary wins the game with work at most `q` in the counting mode
+`countingMode` and with at most `maxSignings` signing requests for the user of the forgery, over a
+uniform random permutation and independent user seeds. -/
 noncomputable def advantage [DecidableEq Message] [DecidableEq Signature] {numUsers : ℕ}
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
-    (width maxSignings maxTotalSignings q : ℕ)
+    (width maxSignings : ℕ) (countingMode : Finset QueryKind) (q : ℕ)
     (adversary : Adversary numUsers width PublicKey Message Signature) : ℝ≥0∞ :=
   runWithRandomPermutation width (forgeryGame scheme width adversary)
-    {r | r.won = true ∧ r.directCalls ≤ q ∧
-      r.signTarget ≤ maxSignings ∧ r.signTotal ≤ maxTotalSignings}
+    {r | r.won = true ∧ r.counts.work countingMode ≤ q ∧
+      r.counts .signTarget ≤ maxSignings}
 
-/-- Strong unforgeability for up to `maxUsers` users: for every `1 ≤ numUsers ≤ maxUsers` and
-every adversary making `width` parallel coherent permutation queries per round, the probability of
-winning within `q` rounds, `maxSignings` signing requests for the forged user, and
-`maxTotalSignings numUsers` total signing requests across all users is at most `bound`. Non-target
-users may exceed `maxSignings` as long as total requests stay within `maxTotalSignings numUsers`.
-The adversary may exceed any budget on other runs. With `maxUsers = 0` there is no number of users
-to bound, and every scheme satisfies the definition. -/
+/-- Strong unforgeability for up to `maxUsers` users, up to `maxSignings` signatures of the user
+of the forgery, in the counting mode `countingMode`: for every number of users from `1` to
+`maxUsers` and every adversary making `width` parallel coherent permutation queries per round, the
+probability that the adversary wins with work at most `q` in `countingMode` and with at most
+`maxSignings` signing requests for the user of the forgery is at most `bound`. `maxSignings` does
+not limit the signing requests for the other users. Work of a kind outside `countingMode` is not
+charged to `q`. With `maxUsers = 0` there is no number of users to bound, and every scheme
+satisfies the definition. -/
 def StronglyUnforgeable [DecidableEq Message] [DecidableEq Signature]
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
-    (maxUsers width maxSignings : ℕ) (maxTotalSignings : ℕ → ℕ)
+    (maxUsers width maxSignings : ℕ) (countingMode : Finset QueryKind)
     (q : ℕ) (bound : ℝ≥0∞) : Prop :=
   ∀ numUsers : ℕ, 1 ≤ numUsers → numUsers ≤ maxUsers →
   ∀ adversary : Adversary numUsers width PublicKey Message Signature,
-    advantage scheme width maxSignings (maxTotalSignings numUsers) q adversary ≤ bound
+    advantage scheme width maxSignings countingMode q adversary ≤ bound
 
 end leanSphincs.Model.Quantum

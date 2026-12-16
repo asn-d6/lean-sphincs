@@ -121,13 +121,13 @@ variable {P : ℕ} {I : Type} {R : I → QReg}
   {c : ℝ≥0∞}
 
 /-- **Pooled capacity.** A bounded adversary with `q` layers at the attempt meter and pooled
-capacity `t = min B (n s)`. -/
+capacity `t = min B (n * 2^27)`. -/
 theorem metered_pooled (hv : Unfolds val layer iss)
     {pool : MeterBook D C H Unit} (rules : MeterRules val layer iss pool c pooledCost
       (fun _ _ ↦ True) (fun cap _ ↦ 0 < cap ()))
     {a : Adversary n P R} {q B s : ℕ} (ha : Capped a q B s) (pk : Fin n → PK) (g : H) (cl : C)
-    (ρ : SubState (U × D)) (hi : pool.valid g cl q (min B (n*s)) (fun _ ↦ min B (n*s)) ρ) :
-    val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤ pool.bound c g q (min B (n*s)) (fun _ ↦ min B (n*s)) ρ :=
+    (ρ : SubState (U × D)) (hi : pool.valid g cl q (min B (n * 2^27)) (fun _ ↦ min B (n * 2^27)) ρ) :
+    val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤ pool.bound c g q (min B (n * 2^27)) (fun _ ↦ min B (n * 2^27)) ρ :=
   have ht := ha.tighten pk
   metered_backward hv rules (s := s) (fun _ r cap ↦ cap () = r)
     (fun _ _ ↦ trivial) (fun hc _ _ ↦ ⟨by omega, by
@@ -135,13 +135,13 @@ theorem metered_pooled (hv : Unfolds val layer iss)
       omega⟩) (a pk) ht.1 ht.2.1 ht.2.2 rfl g cl ρ hi
 
 /-- **Separate capacities.** A bounded adversary with `q` layers at the attempt meter
-`t = min B (n s)` and residual `s+1` encoding eligibility and `s` available views. -/
+`t = min B (n * 2^27)` and residual `s+1` encoding eligibility and `s` available views. -/
 theorem metered_separate (hv : Unfolds val layer iss)
     {sep : MeterBook D C H (Fin n)} (rules : MeterRules val layer iss sep c separateCost
       (fun cap u ↦ 0 < cap u) (fun _ _ ↦ True))
     {a : Adversary n P R} {q B s : ℕ} (ha : Capped a q B s) (pk : Fin n → PK) (g : H) (cl : C)
-    (ρ : SubState (U × D)) (hi : sep.valid g cl q (min B (n*s)) (fun _ ↦ s + 1) ρ) :
-    val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤ sep.bound c g q (min B (n*s)) (fun _ ↦ s + 1) ρ :=
+    (ρ : SubState (U × D)) (hi : sep.valid g cl q (min B (n * 2^27)) (fun _ ↦ s + 1) ρ) :
+    val (a pk) cl ρ ^ (2⁻¹ : ℝ) ≤ sep.bound c g q (min B (n * 2^27)) (fun _ ↦ s + 1) ρ :=
   have ht := ha.tighten pk
   metered_backward hv rules (s := s) (fun used _ cap ↦ ∀ i, cap i = s + 1 - used i)
     (fun {used r cap u} hk hu ↦ by rw [hk]; omega)

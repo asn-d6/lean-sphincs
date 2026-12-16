@@ -26,8 +26,8 @@ def cap (p : Profile) (n : ℕ) : Policy → ℕ
 /-- The four evaluated populations `2^10, 2^20, 2^30, 2^40`. -/
 def users (k : Fin 4) : ℕ := 2 ^ (10 * (k.val + 1))
 
-/-- Physical attempt allowance in the estimates. Both policies have `B ≤ n * s` for `n > 0`. -/
-def attempts (p : Profile) (n B : ℕ) : ℕ := min B (n * p.limit)
+/-- Physical room for signing requests, independent of the cap on the eventual target. -/
+def attempts (_p : Profile) (n B : ℕ) : ℕ := min B (n * 2^27)
 
 /-- Unordered pairs of keys, `C = n choose 2`. -/
 def pairCount (n : ℕ) : ℕ := n.choose 2

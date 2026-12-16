@@ -22,7 +22,7 @@ unprojected** reference game:
   `monitoredJ ≤ (√compressedJ + groupedRow)² + projectionCost p n (singleBound n)`.
 
 The reads count every request of every user (rejected trials and repeats included) at the total
-`min B (n · p.limit)` and the one selected verifier; recording and structural programming are not
+`min B (n * 2^27)` and the one selected verifier; recording and structural programming are not
 reads.
 -/
 

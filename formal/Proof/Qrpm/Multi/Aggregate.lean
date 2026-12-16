@@ -80,7 +80,7 @@ theorem avg_disabled_le :
 /-- **The sector join**: the compressed game of all users against the averaged sector payoff, the
 exceptional weight, the uncut contact, the cut estimate and the failure of the load certificate. -/
 theorem sector_total {q B : ℕ}
-    (hb : Multi.Bounded b q (min B (n * p.limit)) p.limit)
+    (hb : Multi.Bounded b q (min B (n * 2^27)) p.limit)
     (Gv : (Fin n → Table) → (Fin n → Word) → (Fin n → @Round p.params → X) →
       Equiv.Perm (X × Z) → JointKey → (X → Z) → (X → Z) → (Z → X) → ℝ≥0∞)
     (J : (Fin n → Table) → (Fin n → Word) → (Fin n → @Round p.params → X) →

@@ -8,27 +8,17 @@ public import Proof.Qrpm.Multi.Arithmetic
 /-!
 # The surviving bank and judge at the forecast price
 
-For a profile `p` with forged-user cap `s = p.limit` and `t = attempts p n B = min B (n s)` signing
+For a profile `p` with forged-user cap `s = p.limit` and `t = attempts p n B = min B (n * 2^27)` signing
 attempts, the two metered analyses of the same valuation (pooled tapes at `t`, separate tapes at
 `fun _ => s + 1`) give the bank amplitude at the forecast price `d★ = forecastPrice p n B`
 (`profile_bankAmp`), and with the per-attempt fee `fSign p` of every signing attempt
-(`profile_fSign`). In probability this is `bankAmp² · wt` (`profile_fSign_sq`). The fee row is
-at most `n 2^-48` in total (`bankAmp_fSign_le`); the fee is never multiplied by a rounded scalar
-constant.
+(`profile_fSign`). In probability this is `bankAmp² · wt` (`profile_fSign_sq`).
 -/
 
 namespace leanSphincs.QuantumGame.Multi.Qrpm
 
 open _root_.Quantum StaticWave.Cut Security ForsPrice Quantum.Expectation Spec
 open scoped ENNReal
-
-/-- **`t fSign ≤ n 2^-48`** inside the bank amplitude. -/
-theorem bankAmp_fSign_le (p : Profile) (n B P q : ℕ) (d : ℝ≥0∞) :
-    bankAmp P q (attempts p n B) d (fSign p) ≤
-      (6 * q * (P : ℝ≥0∞) ^ (2⁻¹ : ℝ) + 4096) * Parallel.Qrpm.portRateAt d + (2 ^ 42)⁻¹ +
-        n * ((2 : ℝ≥0∞) ^ 48)⁻¹ := by
-  unfold bankAmp
-  exact add_le_add le_rfl (attempts_mul_fSign_le p n B)
 
 variable {n P : ℕ} {I : Type} {R : I → QReg} {D : QReg} {C : Type}
   {val : ∀ {A : QReg}, SourceTree n (Parallel.reg P R) (QuantumComp₂.Leaf U (Forgery n)) A → C →

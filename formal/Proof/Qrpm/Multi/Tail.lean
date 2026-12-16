@@ -383,7 +383,7 @@ theorem stateJ_tail (hi : letI := p.params; Function.Injective (capJ π p A (tab
 
 theorem pages_of {C c s : ℕ} {L L' : List Trial.Call} {ρ₀ : SubState (D × (Rt).D)}
     (hroom : letI := p.params; RoomJ π p A (table w) (ys w) (fs w) C c (s + 1) L ρ₀)
-    (hlen : L'.length ≤ L.length + limit p) : L'.length + s * limit p ≤ 2^77 := by
+    (hlen : L'.length ≤ L.length + limit p) : L'.length + s * limit p ≤ 2^87 := by
   have h := hroom.pages
   rw [Nat.succ_mul] at h
   omega
@@ -400,7 +400,7 @@ theorem validJ_tail_to (hi : letI := p.params; Function.Injective (capJ π p A (
       (DeployTrial.issued π p (A u) (table w u) (ys w u) (fs w) t tr :: @batchesJ n p.params j u) v)
     (hfit : letI := p.params; FitsJ π p A (table w) (ys w) t j' l mo)
     (hsav : letI := p.params; SavedJ π p A (table w) (ys w) (fs w) j' L')
-    (hpages : L'.length + s * limit p ≤ 2^77) (g : ℕ) (hspace : g + c + Book.calls p (s + 1) ≤ C)
+    (hpages : L'.length + s * limit p ≤ 2^87) (g : ℕ) (hspace : g + c + Book.calls p (s + 1) ≤ C)
     (hσ : letI := p.params; StateJ π p A (table w) (ys w) (fs w) t B (@batchesJ n p.params j) L' σ)
     (hgσ : letI := p.params; GradedJ π p A (table w) (ys w) (fs w) (g + 3 * limit p) σ)
     (r : Resp) :

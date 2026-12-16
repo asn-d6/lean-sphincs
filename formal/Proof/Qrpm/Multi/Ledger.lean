@@ -25,11 +25,12 @@ order:
 | surviving bank and judge | `(6 x + 4096) √(6 (u + d + 2^-168)) + 2^-42 + t fSign` (`bankRow`) |
 
 `ledger_le_ampAt`: at `0 < n ≤ 2^40` and `d ≤ certPrice p n B` the sum is at most
-`ampAt p n m q d = a(d) x / 2^80 + 161 √(W L u) + 2^-27 √n`, for every width and depth. The depth
-coefficient is exactly `17 + 2^-25 + 6 · 2^80 √(6 (u + d + 2^-168))` (`depth_split`; `12 √2 ≤ 17`),
-the work coefficient `2 √(6 G) + √12 ≤ 161` with `L ≥ 1`, and the fixed terms are below
-`2^-27 √n`. `ledger_sq_le_rawAt`, `le_rawAt`, `le_curve`: the squared forms, across both guards
-of `rawAt`.
+`ampAt p n m q d + extraFee p n B`. The amplitude `ampAt` charges `a(d) x / 2^80` for depth,
+`161 √(W L u)` for work, and `2^-27 √n` for the fixed terms. The depth coefficient is exactly
+`17 + 2^-25 + 6 · 2^80 √(6 (u + d + 2^-168))` (`depth_split`; `12 √2 ≤ 17`) and the work
+coefficient uses `2 √(6 G) + √12 ≤ 161` with `L ≥ 1`. When `B ≤ n p.limit` the fixed terms
+cover all signing fees; otherwise `extraFee` charges `B fSign`. `le_rawAt` gives the squared
+bound across both guards of `amendedRaw`.
 -/
 
 namespace leanSphincs.QuantumGame.Multi.Qrpm
@@ -89,6 +90,15 @@ def ledger (p : Profile) (n B m q : ℕ) (d : ℝ≥0∞) : ℝ≥0∞ :=
     groupedRow p n B m q + cutRow p n B m q + contactRow p n B m q + sectorRow p n +
     bankRow p n B m q d
 
+/-- The signing fee outside the range covered by the fixed amplitude. -/
+def extraFee (p : Profile) (n B : ℕ) : ℝ≥0∞ :=
+  if B ≤ n * p.limit then 0 else (B : ℝ≥0∞) * fSign p
+
+/-- The guarded squared amplitude with the extra signing fee. -/
+def amendedRaw (p : Profile) (n B m q : ℕ) (d : ℝ≥0∞) : ℝ≥0∞ :=
+  if n = 0 then 0 else if 2^40 < n ∨ 2^151 < m * q then 1 else
+    (ampAt p n m q d + extraFee p n B) ^ 2
+
 /-! ## Row estimates -/
 
 section rows
@@ -116,16 +126,14 @@ theorem cutCeiling_root_le (hn : n ≤ 2 ^ 40) :
   (ENNReal.rpow_le_rpow (cutCeiling_le le_rfl le_rfl hn) (by norm_num)).trans
     (root_users_le (by ennreal_num))
 
-/-- `√(2 Kp u) ≤ 2^-55 √n`. -/
+/-- `√(2 Kp u) ≤ 2^-54 √n`. -/
 theorem readsAmp_le (h0 : 0 < n) :
-    readsAmp p n B ≤ (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 55)⁻¹ := by
-  have h : (reads p n B : ℝ≥0∞) ≤ n * 2 ^ 48 := by exact_mod_cast reads_le p B h0
+    readsAmp p n B ≤ (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 54)⁻¹ := by
+  have h := cast_le_users (reads_le p B h0)
   unfold readsAmp
-  calc _ ≤ ((n : ℝ≥0∞) * (2 * 2 ^ 48 * ((2 : ℝ≥0∞) ^ 160)⁻¹)) ^ (2⁻¹ : ℝ) := by
-        refine ENNReal.rpow_le_rpow ?_ (by norm_num)
-        calc (reads p n B : ℝ≥0∞) * (2 * ((2 : ℝ≥0∞) ^ 160)⁻¹) ≤
-              (n * 2 ^ 48) * (2 * ((2 : ℝ≥0∞) ^ 160)⁻¹) := by gcongr
-          _ = _ := by ring
+  calc _ ≤ ((n : ℝ≥0∞) * (2 ^ 50 * (2 * ((2 : ℝ≥0∞) ^ 160)⁻¹))) ^ (2⁻¹ : ℝ) := by
+        rw [← mul_assoc (n : ℝ≥0∞)]
+        exact rpow_inv_two_mono (mul_le_mul' h le_rfl)
     _ ≤ _ := root_users_le (by ennreal_num)
 
 /-- **The grouped hidden comparison**: `√(4 · 6 q · μ) + √ν` with quantum weight `μ ≤ 6 W κ`,
@@ -149,44 +157,38 @@ theorem grouped_le {μ ν : ℝ≥0∞}
         push_cast
         ring
 
-/-- `Sscan ≤ √(6 G) √(W L u) + 2^-44 √n`, using `(G Kp + 38 t) L ≤ n 2^71`. -/
+/-- `Sscan ≤ (315 / 4) √(W L u) + 2^-39 √n`, using `(G Kp + 38 t) L ≤ n 2^81`. -/
 theorem scanAmp_le (h0 : 0 < n) :
     scanAmp p n B m q ≤ 315 / 4 * workAmp p m q +
-      (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 44)⁻¹ := by
+      (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 39)⁻¹ := by
   have hK := reads_mul_limit_le p B h0
   have ht := attempts_mul_limit_le p n B
   have hc : ((6144 * (m * q) + 1024 * reads p n B + 38 * attempts p n B) * limit p : ℕ) ≤
-      6144 * (m * q * limit p) + n * 2 ^ 71 := by
+      6144 * (m * q * limit p) + n * 2 ^ 81 := by
     have e : (6144 * (m * q) + 1024 * reads p n B + 38 * attempts p n B) * limit p =
         6144 * (m * q * limit p) + (1024 * (reads p n B * limit p) +
           38 * (attempts p n B * limit p)) := by ring
-    have h2 : 1024 * (n * 2 ^ 60) + 38 * (n * 2 ^ 37) ≤ n * 2 ^ 71 := by
-      have : 1024 * (n * 2 ^ 60) + 38 * (n * 2 ^ 37) = n * (1024 * 2 ^ 60 + 38 * 2 ^ 37) := by
-        ring
-      rw [this]; gcongr; norm_num
     rw [e]
     omega
   have hc' : ((((6144 * (m * q) + 1024 * reads p n B + 38 * attempts p n B) * limit p : ℕ)) :
-      ℝ≥0∞) ≤ 6144 * ((m * q * limit p : ℕ) : ℝ≥0∞) + n * 2 ^ 71 := by
+      ℝ≥0∞) ≤ 6144 * ((m * q * limit p : ℕ) : ℝ≥0∞) + n * 2 ^ 81 := by
     exact_mod_cast hc
   unfold scanAmp
-  calc _ ≤ ((6144 * ((m * q * limit p : ℕ) : ℝ≥0∞) + n * 2 ^ 71) *
+  calc _ ≤ ((6144 * ((m * q * limit p : ℕ) : ℝ≥0∞) + n * 2 ^ 81) *
           ((2 : ℝ≥0∞) ^ 160)⁻¹) ^ (2⁻¹ : ℝ) := by gcongr
     _ ≤ (6144 * (((m * q * limit p : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 160)⁻¹)) ^ (2⁻¹ : ℝ) +
-          ((n : ℝ≥0∞) * (2 ^ 71 * ((2 : ℝ≥0∞) ^ 160)⁻¹)) ^ (2⁻¹ : ℝ) := by
-        have e : (6144 * ((m * q * limit p : ℕ) : ℝ≥0∞) + n * 2 ^ 71) * ((2 : ℝ≥0∞) ^ 160)⁻¹ =
-            6144 * (((m * q * limit p : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 160)⁻¹) +
-              (n : ℝ≥0∞) * (2 ^ 71 * ((2 : ℝ≥0∞) ^ 160)⁻¹) := by ring
-        rw [e]; exact root_add_le _ _
+          ((n : ℝ≥0∞) * (2 ^ 81 * ((2 : ℝ≥0∞) ^ 160)⁻¹)) ^ (2⁻¹ : ℝ) := by
+        rw [add_mul, mul_assoc, mul_assoc (n : ℝ≥0∞)]
+        exact root_add_le _ _
     _ ≤ _ := by
         rw [root_mul]
         exact add_le_add (mul_le_mul' (root_le_of_le_sq (by ennreal_num)) le_rfl)
           (root_users_le (by ennreal_num))
 
-/-- `√((6 W + Kp) 2 u) ≤ √12 √(W L u) + 2^-55 √n`, as `L ≥ 1`. -/
+/-- `√((6 W + Kp) 2 u) ≤ (7 / 2) √(W L u) + 2^-54 √n`, as `L ≥ 1`. -/
 theorem contactRow_le (h0 : 0 < n) :
     contactRow p n B m q ≤
-      7 / 2 * workAmp p m q + (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 55)⁻¹ := by
+      7 / 2 * workAmp p m q + (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 54)⁻¹ := by
   have hW : ((m * q : ℕ) : ℝ≥0∞) ≤ ((m * q * limit p : ℕ) : ℝ≥0∞) := by
     exact_mod_cast Nat.le_mul_of_pos_right _ (one_le_limit p)
   have e : (6 * ((m * q : ℕ) : ℝ≥0∞) + reads p n B) * (2 * ((2 : ℝ≥0∞) ^ 160)⁻¹) =
@@ -200,23 +202,31 @@ theorem contactRow_le (h0 : 0 < n) :
     _ = (12 : ℝ≥0∞) ^ (2⁻¹ : ℝ) * workAmp p m q := root_mul _ _
     _ ≤ _ := by gcongr; exact root_le_of_le_sq (by ennreal_num)
 
-/-- `t fSign ≤ 6 · 2^-31 √n` below `2^40` keys. -/
+/-- The `6 · 2^-31 √n` fixed allowance covers the signing fee up to `B = n p.limit`. -/
 theorem fee_le (hn : n ≤ 2 ^ 40) :
-    (attempts p n B : ℝ≥0∞) * fSign p ≤ (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) :=
-  calc _ ≤ (n : ℝ≥0∞) * (6 * ((2 : ℝ≥0∞) ^ 51)⁻¹) := attempts_mul_fSign_le_six p n B
-    _ ≤ ((n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * 2 ^ 20) * (6 * ((2 : ℝ≥0∞) ^ 51)⁻¹) := by
-        gcongr; exact natCast_le_root hn
-    _ = (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * (6 * (2 ^ 20 * ((2 : ℝ≥0∞) ^ (20 + 31))⁻¹)) := by ring
-    _ = _ := by rw [pow_mul_inv_pow]
+    (attempts p n B : ℝ≥0∞) * fSign p ≤
+      (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) + extraFee p n B := by
+  unfold extraFee
+  split
+  · rename_i hB
+    rw [add_zero]
+    calc _ ≤ (n : ℝ≥0∞) * (6 * ((2 : ℝ≥0∞) ^ 51)⁻¹) := attempts_mul_fSign_le_six p n B hB
+      _ ≤ ((n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * 2 ^ 20) * (6 * ((2 : ℝ≥0∞) ^ 51)⁻¹) := by
+          gcongr; exact natCast_le_root hn
+      _ = (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * (6 * (2 ^ 20 * ((2 : ℝ≥0∞) ^ (20 + 31))⁻¹)) := by ring
+      _ = _ := by rw [pow_mul_inv_pow]
+  · refine le_add_left ?_
+    have ht : attempts p n B ≤ B := min_le_left _ _
+    gcongr
 
 end rows
 
 /-! ## The ledger against the curve's amplitude -/
 
-/-- **§7: the ledger is at most `ampAt`** at `0 < n ≤ 2^40` and any price `d ≤ certPrice p n B`,
+/-- **§7: the ledger is at most `ampAt + extraFee`** at `0 < n ≤ 2^40` and any certified price,
 for all widths and depths. -/
 theorem ledger_le_ampAt (p : Profile) {n B m q : ℕ} {d : ℝ≥0∞} (h0 : 0 < n) (hn : n ≤ 2 ^ 40)
-    (hd : d ≤ certPrice p n B) : ledger p n B m q d ≤ ampAt p n m q d := by
+    (hd : d ≤ certPrice p n B) : ledger p n B m q d ≤ ampAt p n m q d + extraFee p n B := by
   have hr : 1 ≤ (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) := one_le_root h0
   have he := entry_le_certPrice p hn hd
   set x := (q : ℝ≥0∞) * (m : ℝ≥0∞) ^ (2⁻¹ : ℝ) with hx
@@ -232,7 +242,8 @@ theorem ledger_le_ampAt (p : Profile) {n B m q : ℕ} {d : ℝ≥0∞} (h0 : 0 <
           gcongr; exact root_le_of_le_sq (by ennreal_num)
       _ = 17 := ENNReal.mul_div_cancel (by norm_num) (by norm_num)
   have hbank : bankRow p n B m q d ≤ 6 * x * ρ +
-      r * (((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹) + r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) := by
+      r * (((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹) +
+      (r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) + extraFee p n B) := by
     have hconst : ((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹ ≤
         r * (((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹) :=
       le_mul_of_one_le_left zero_le hr
@@ -240,19 +251,19 @@ theorem ledger_le_ampAt (p : Profile) {n B m q : ℕ} {d : ℝ≥0∞} (h0 : 0 <
     rw [add_mul]
     calc 6 * x * ρ + 4096 * ρ + ((2 : ℝ≥0∞) ^ 42)⁻¹ + attempts p n B * fSign p ≤
         6 * x * ρ + ((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹ +
-          r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) := by
+          (r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) + extraFee p n B) := by
           exact add_le_add (add_le_add (add_le_add le_rfl he) le_rfl) (fee_le p B hn)
       _ = 6 * x * ρ + (((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹) +
-          r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) := by ring
+          (r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) + extraFee p n B) := by ring
       _ ≤ _ := by gcongr
   unfold ledger cutRow groupedRow
   calc _ ≤ (((2 : ℝ≥0∞) ^ 25)⁻¹ * x / 2 ^ 80 + 9 * (r * ((2 : ℝ≥0∞) ^ 56)⁻¹)) +
         r * ((2 : ℝ≥0∞) ^ 39)⁻¹ + r * ((2 : ℝ≥0∞) ^ 33)⁻¹ +
-        (17 * x / 2 ^ 80 + r * ((2 : ℝ≥0∞) ^ 55)⁻¹) +
-        (2 * (315 / 4 * w + r * ((2 : ℝ≥0∞) ^ 44)⁻¹) + r * ((2 : ℝ≥0∞) ^ 33)⁻¹) +
-        (7 / 2 * w + r * ((2 : ℝ≥0∞) ^ 55)⁻¹) + r * ((2 : ℝ≥0∞) ^ 30)⁻¹ +
+        (17 * x / 2 ^ 80 + r * ((2 : ℝ≥0∞) ^ 54)⁻¹) +
+        (2 * (315 / 4 * w + r * ((2 : ℝ≥0∞) ^ 39)⁻¹) + r * ((2 : ℝ≥0∞) ^ 33)⁻¹) +
+        (7 / 2 * w + r * ((2 : ℝ≥0∞) ^ 54)⁻¹) + r * ((2 : ℝ≥0∞) ^ 30)⁻¹ +
         (6 * x * ρ + r * (((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹) +
-          r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹)) := by
+          (r * (6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) + extraFee p n B)) := by
         refine add_le_add (add_le_add (add_le_add (add_le_add (add_le_add (add_le_add
           (add_le_add hS (staticRow_le p hn)) (projectionRow_le p hn))
           (add_le_add hg (readsAmp_le p B h0)))
@@ -261,46 +272,36 @@ theorem ledger_le_ampAt (p : Profile) {n B m q : ℕ} {d : ℝ≥0∞} (h0 : 0 <
     _ = (17 * x / 2 ^ 80 + ((2 : ℝ≥0∞) ^ 25)⁻¹ * x / 2 ^ 80 + 6 * x * ρ) +
         (2 * (315 / 4) + 7 / 2) * w +
         r * (9 * ((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 39)⁻¹ + ((2 : ℝ≥0∞) ^ 33)⁻¹ +
-          ((2 : ℝ≥0∞) ^ 55)⁻¹ + 2 * ((2 : ℝ≥0∞) ^ 44)⁻¹ + ((2 : ℝ≥0∞) ^ 33)⁻¹ +
-          ((2 : ℝ≥0∞) ^ 55)⁻¹ + ((2 : ℝ≥0∞) ^ 30)⁻¹ +
-          (((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹) + 6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) := by
+          ((2 : ℝ≥0∞) ^ 54)⁻¹ + 2 * ((2 : ℝ≥0∞) ^ 39)⁻¹ + ((2 : ℝ≥0∞) ^ 33)⁻¹ +
+          ((2 : ℝ≥0∞) ^ 54)⁻¹ + ((2 : ℝ≥0∞) ^ 30)⁻¹ +
+          (((2 : ℝ≥0∞) ^ 56)⁻¹ + ((2 : ℝ≥0∞) ^ 42)⁻¹) + 6 * ((2 : ℝ≥0∞) ^ 31)⁻¹) +
+        extraFee p n B := by
         simp only [div_eq_mul_inv]; ring
     _ ≤ (17 * x / 2 ^ 80 + ((2 : ℝ≥0∞) ^ 25)⁻¹ * x / 2 ^ 80 + 6 * x * ρ) + 161 * w +
-        r * ((2 : ℝ≥0∞) ^ 27)⁻¹ := by
+        r * ((2 : ℝ≥0∞) ^ 27)⁻¹ + extraFee p n B := by
         gcongr
         · ennreal_num
         · ennreal_num
-    _ = ampAt p n m q d := by
+    _ = ampAt p n m q d + extraFee p n B := by
         rw [ampAt, depth_split]
         rfl
 
-/-- **§7: the squared ledger is at most `rawAt`** in the useful range. -/
-theorem ledger_sq_le_rawAt (p : Profile) {n B m q : ℕ} {d : ℝ≥0∞} (h0 : 0 < n)
-    (hn : n ≤ 2 ^ 40) (hw : m * q ≤ 2 ^ 151) (hd : d ≤ certPrice p n B) :
-    ledger p n B m q d ^ 2 ≤ rawAt p n B m q d := by
-  rw [rawAt_of_range p B d h0 hn hw]
-  exact pow_le_pow_left' (ledger_le_ampAt p h0 hn hd) 2
-
-/-- **The reduction to `rawAt` across both guards**: a probability at most one, zero without
-keys, whose square root is at most the ledger in the useful range is at most `rawAt`. -/
+/-- A probability at most one, zero without keys, whose square root is at most the ledger in
+the useful range is at most `amendedRaw`. -/
 theorem le_rawAt (p : Profile) {n B m q : ℕ} {d : ℝ≥0∞} {win : ℝ≥0∞}
     (hd : d ≤ certPrice p n B) (h1 : win ≤ 1) (hzero : n = 0 → win = 0)
     (h : 0 < n → n ≤ 2 ^ 40 → m * q ≤ 2 ^ 151 → win ^ (2⁻¹ : ℝ) ≤ ledger p n B m q d) :
-    win ≤ rawAt p n B m q d := by
-  rcases Nat.eq_zero_or_pos n with h0 | h0
-  · rw [hzero h0]; exact zero_le
-  by_cases hr : n ≤ 2 ^ 40 ∧ m * q ≤ 2 ^ 151
-  · exact (le_sq_of_root_le (h h0 hr.1 hr.2)).trans (ledger_sq_le_rawAt p h0 hr.1 hr.2 hd)
-  · rcases not_and_or.1 hr with h' | h'
-    · rw [rawAt_users p B m q d (not_le.1 h')]; exact h1
-    · rw [rawAt_work p B d h0 (not_le.1 h')]; exact h1
-
-/-- **The reduction to the curve**: the same hypotheses give `win ≤ curve p n B m q`. -/
-theorem le_curve (p : Profile) {n B m q : ℕ} {d : ℝ≥0∞} {win : ℝ≥0∞}
-    (hd : d ≤ certPrice p n B) (h1 : win ≤ 1) (hzero : n = 0 → win = 0)
-    (h : 0 < n → n ≤ 2 ^ 40 → m * q ≤ 2 ^ 151 → win ^ (2⁻¹ : ℝ) ≤ ledger p n B m q d) :
-    win ≤ curve p n B m q :=
-  (le_min h1 (le_rawAt p hd h1 hzero h)).trans (le_curve_of_price p n B m q hd)
+    win ≤ amendedRaw p n B m q d := by
+  unfold amendedRaw
+  split
+  · exact (hzero ‹n = 0›).le
+  · rename_i h0
+    split
+    · exact h1
+    · rename_i hr
+      obtain ⟨hn, hw⟩ := not_or.mp hr
+      exact le_sq_of_root_le ((h (Nat.pos_of_ne_zero h0) (not_lt.mp hn) (not_lt.mp hw)).trans
+        (ledger_le_ampAt p (Nat.pos_of_ne_zero h0) (not_lt.mp hn) hd))
 
 end
 end leanSphincs.QuantumGame.Multi.Qrpm

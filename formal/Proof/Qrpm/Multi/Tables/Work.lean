@@ -1,57 +1,40 @@
 module
 
-public import Proof.Qrpm.Multi.Tables.Boundary
+public import Proof.Qrpm.Multi.Tables.Interval
 
 @[expose] public section
 
-/-!
-# Half-success work thresholds
+/-! # Two coherent work certificates at depth `2^40`
 
-At depth at most `Multi.tableDepth i`, total work `P q ≤ work p l k mode i` keeps the certified
-curve at `1/2` for every population `0 < n ≤ users k` at its policy cap. At depth `2^40` and up to
-`2^40` users this covers `2^depth40Exp p l mode` queries: `2^108` direct / `2^107` coherent for a
-shared cap, `2^92` / `2^91` (standard) and `2^95` / `2^94` (automated) for the `n * s` total cap.
+At the limiting depth, take exactly `2^(W - 40)` lanes and double them for coherent choice.
+The upper integer endpoint suffices; smaller depths and smaller work follow by monotonicity.
 -/
 
 namespace leanSphincs.QuantumGame.Multi.Qrpm
 
-open Spec Stopped Curves
+open Spec Parallel.Certificate
 open scoped ENNReal
 
-theorem curve_work_half (p : Profile) (l : Policy) (k : Fin 4) (mode : Mode) (i : Fin 7)
-    {n P q : ℕ} (hn : 0 < n) (hu : n ≤ users k) (hq : q ≤ Multi.tableDepth i)
-    (hw : P * q ≤ work p l k mode i) :
-    curve p n (cap p n l) (Parallel.Qrpm.slots mode P) q ≤ 2⁻¹ :=
-  (Tables.curve_le_row p l k _ _ hn hu).trans ((Tables.row_mono p l k (slots_mul_le mode hw)
-    hq).trans (Tables.row_half p l k mode i))
+def depth40Exp : Profile → ℕ
+  | .standard => 91
+  | .automated => 94
 
-/-- The binary logarithm of the certified work at depth `2^40` and `2^40` users, rounded down. -/
-def depth40Exp : Profile → Policy → Mode → ℕ
-  | _, .shared, .direct => 108
-  | _, .shared, .coherent => 107
-  | .standard, .perUser, .direct => 92
-  | .standard, .perUser, .coherent => 91
-  | .automated, .perUser, .direct => 95
-  | .automated, .perUser, .coherent => 94
+private theorem endpoint (p : Profile) :
+    Tables.rowRaw p .perUser 3 (2 * 2^(depth40Exp p - 40)) (2^40) ≤ dyad 1 1 := by
+  apply Tables.rowRaw_le
+  · cases p <;> decide
+  · cases p <;> decide +kernel
 
-theorem users_three : users 3 = 2^40 := rfl
-
-theorem depth_two : Multi.tableDepth 2 = 2^40 := rfl
-
-theorem depth40_work (p : Profile) (l : Policy) (mode : Mode) :
-    2^depth40Exp p l mode ≤ work p l 3 mode 2 := by
-  cases p <;> cases l <;> cases mode <;> decide +kernel
-
-theorem curve_depth40_half_direct (p : Profile) (l : Policy) {n P q : ℕ} (hn : 0 < n)
-    (hu : n ≤ 2^40) (hq : q ≤ 2^40) (hw : P * q ≤ 2^depth40Exp p l .direct) :
-    curve p n (cap p n l) P q ≤ 2⁻¹ :=
-  curve_work_half p l 3 .direct 2 hn (hu.trans_eq users_three.symm)
-    (hq.trans_eq depth_two.symm) (hw.trans (depth40_work p l .direct))
-
-theorem curve_depth40_half_coherent (p : Profile) (l : Policy) {n P q : ℕ} (hn : 0 < n)
-    (hu : n ≤ 2^40) (hq : q ≤ 2^40) (hw : P * q ≤ 2^depth40Exp p l .coherent) :
-    curve p n (cap p n l) (2 * P) q ≤ 2⁻¹ :=
-  curve_work_half p l 3 .coherent 2 hn (hu.trans_eq users_three.symm)
-    (hq.trans_eq depth_two.symm) (hw.trans (depth40_work p l .coherent))
+theorem curve_depth40_half_coherent (p : Profile) {P q : ℕ}
+    (hq : q ≤ 2^40) (hw : P * q ≤ 2^depth40Exp p) :
+    curve p (2^40) q (2*P) q ≤ 1 / 2 := by
+  have hcap : q ≤ cap p (users 3) .perUser := hq.trans (by cases p <;> decide)
+  have hwork : 2*P*q ≤ 2 * 2^(depth40Exp p - 40) * 2^40 := by
+    rw [Nat.mul_assoc]
+    exact (Nat.mul_le_mul_left 2 hw).trans (by cases p <;> decide)
+  refine (curve_mono_cap p _ _ (n := users 3) (Tables.users_le 3) hcap).trans ?_
+  rw [Tables.curve_row]
+  refine (Tables.row_mono p .perUser 3 hwork hq).trans (min_le_of_right_le ?_)
+  simpa only [dyad, Nat.cast_one, pow_one] using endpoint p
 
 end leanSphincs.QuantumGame.Multi.Qrpm

@@ -15,7 +15,7 @@ targets of at most one user. Both forecasts complete the same journal and are mo
 the abstract laws of `Tapes` (domination, memo, one stopped request, reserve form) apply to the
 rate and to any monotone bank with the same completion.
 
-At entry the journal is empty. The pooled forecast at `b = min B (n s)` starts at
+At entry the journal is empty. The pooled forecast at `b = min B (n * 2^27)` starts at
 `6 (x + poolPrice p n B)` (one stream; equal for `0 < n`); the separate forecast at `fun _ => s + 1`
 starts at exactly `6 (x + sepPrice p n)`, the expected maximum over independent streams
 (`coverMax`), not the maximum of expectations.
@@ -92,7 +92,7 @@ end Rates
 variable {n : ℕ}
 
 theorem pooled_start_price (p : Profile) (n B : ℕ) :
-    @Tapes.expect n (@View p.params) _ (@Tapes.pooled n (@View p.params) _ _) (min B (n * p.limit)) 0
+    @Tapes.expect n (@View p.params) _ (@Tapes.pooled n (@View p.params) _ _) (min B (n * 2^27)) 0
         (@topPrice p.params n) ≤ poolPrice p n B :=
   @pooled_start p.params n _
 
@@ -103,9 +103,9 @@ theorem separate_start_price (p : Profile) (n : ℕ) :
   · exact @separate_start standardUsersKey n _
   · exact @separate_start automatedUsersKey n _
 
-/-- **Pooled starting rate** at the residual total budget `min B (n s)`. -/
+/-- **Pooled starting rate** at the residual total budget `min B (n * 2^27)`. -/
 theorem pooled_start_rate (p : Profile) (n B : ℕ) (x : ℝ≥0∞) :
-    @Tapes.expect n (@View p.params) _ (@Tapes.pooled n (@View p.params) _ _) (min B (n * p.limit)) 0
+    @Tapes.expect n (@View p.params) _ (@Tapes.pooled n (@View p.params) _ _) (min B (n * 2^27)) 0
         (@freshRate p.params n x) ≤ 6 * (x + poolPrice p n B) := by
   rw [@expect_freshRate p.params]
   gcongr

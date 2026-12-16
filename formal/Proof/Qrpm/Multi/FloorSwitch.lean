@@ -17,7 +17,7 @@ attempts, `m` slots per layer, depth `q`, `M` SHAKE sources and `Y` PRF requests
 * `switchRow p n B m q M Y = H(δS, βS) + H(δR, βR) + √(C u)`, at `t = attempts p n B`.
 
 At `0 < n ≤ 2^40`, `M ≤ n 2^184`, `Y ≤ n 2^320`: both `δ ≤ 2 n 2^-256` (`deltaS_le`,
-`deltaR_le`) and both `β ≤ n 2^-112` (`betaS_le`, `betaR_le`). `switchAmp_le`: with `t ≤ n 2^26`
+`deltaR_le`) and both `β ≤ n 2^-112` (`betaS_le`, `betaR_le`). `switchAmp_le`: with `t ≤ n 2^27`
 the four fixed roots of each `H` are at most `√n 2^-56` and its query term at most
 `4 q √m √n / 2^128`. `switchRow_le`: the whole row is at most `2^-25 q √m / 2^80 + 9 · 2^-56 √n`.
 -/
@@ -143,8 +143,8 @@ theorem betaR_le {n Y : ℕ} (h0 : 0 < n) (hY : Y ≤ n * 2 ^ 320) (hn : n ≤ 2
 /-! ## One switch -/
 
 /-- **One switch**: `H(δ, β) ≤ 4 q √m √n / 2^128 + 4 · 2^-56 √n` at `δ ≤ 2 n 2^-256`,
-`β ≤ n 2^-112` and `t ≤ n 2^26`. -/
-theorem switchAmp_le {n t m q : ℕ} {δ β : ℝ≥0∞} (hn : n ≤ 2 ^ 40) (ht : t ≤ n * 2 ^ 26)
+`β ≤ n 2^-112` and `t ≤ n 2^27`. -/
+theorem switchAmp_le {n t m q : ℕ} {δ β : ℝ≥0∞} (hn : n ≤ 2 ^ 40) (ht : t ≤ n * 2 ^ 27)
     (hδ : δ ≤ 2 * n * ((2 : ℝ≥0∞) ^ 256)⁻¹) (hβ : β ≤ n * ((2 : ℝ≥0∞) ^ 112)⁻¹) :
     switchAmp n t m q δ β ≤
       4 * (q * (m : ℝ≥0∞) ^ (2⁻¹ : ℝ)) * (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 128)⁻¹ +
@@ -152,7 +152,7 @@ theorem switchAmp_le {n t m q : ℕ} {δ β : ℝ≥0∞} (hn : n ≤ 2 ^ 40) (h
   have hu : ((2 : ℝ≥0∞) ^ 256)⁻¹ = (((2 : ℝ≥0∞) ^ 128)⁻¹) ^ 2 := by
     rw [← ENNReal.inv_pow, ← pow_mul]
   have hn' : (n : ℝ≥0∞) ≤ 2 ^ 40 := by exact_mod_cast hn
-  have ht' : (t : ℝ≥0∞) ≤ n * 2 ^ 26 := by exact_mod_cast ht
+  have ht' : (t : ℝ≥0∞) ≤ n * 2 ^ 27 := by exact_mod_cast ht
   have hsq : ((n : ℝ≥0∞) ^ (2⁻¹ : ℝ)) ^ 2 = n := Grades.sq_rpow_inv_two _
   have r2 : ((n : ℝ≥0∞) * 2 ^ 30 * δ) ^ (2⁻¹ : ℝ) ≤
       (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 56)⁻¹ := by
@@ -164,10 +164,10 @@ theorem switchAmp_le {n t m q : ℕ} {δ β : ℝ≥0∞} (hn : n ≤ 2 ^ 40) (h
   have r3 : ((t : ℝ≥0∞) * 2 ^ 35 * δ) ^ (2⁻¹ : ℝ) ≤
       (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 56)⁻¹ := by
     refine root_le_users_56 ?_
-    calc (t : ℝ≥0∞) * 2 ^ 35 * δ ≤ (n * 2 ^ 26) * 2 ^ 35 * (2 * n * ((2 : ℝ≥0∞) ^ 256)⁻¹) := by
+    calc (t : ℝ≥0∞) * 2 ^ 35 * δ ≤ (n * 2 ^ 27) * 2 ^ 35 * (2 * n * ((2 : ℝ≥0∞) ^ 256)⁻¹) := by
           gcongr
-      _ = n * (n * (2 ^ 62 * ((2 : ℝ≥0∞) ^ 256)⁻¹)) := by ring
-      _ ≤ n * (2 ^ 40 * (2 ^ 62 * ((2 : ℝ≥0∞) ^ 256)⁻¹)) := by gcongr
+      _ = n * (n * (2 ^ 63 * ((2 : ℝ≥0∞) ^ 256)⁻¹)) := by ring
+      _ ≤ n * (2 ^ 40 * (2 ^ 63 * ((2 : ℝ≥0∞) ^ 256)⁻¹)) := by gcongr
       _ ≤ _ := by gcongr; ennreal_num
   have r4 : (920 * δ) ^ (2⁻¹ : ℝ) ≤ (n : ℝ≥0∞) ^ (2⁻¹ : ℝ) * ((2 : ℝ≥0∞) ^ 56)⁻¹ := by
     refine root_le_users_56 ?_

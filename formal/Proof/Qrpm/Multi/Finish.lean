@@ -113,7 +113,7 @@ theorem finish_repeatₙ (hu : UsableAll π p A T Y K t) (hf : ∀ cl' a, Payoff
     (hcont : ∀ cl' a j' τ, (Bk).valid j' cl' h r cap τ → F cl' a τ ^ (2⁻¹ : ℝ) ≤ (Bk).bound c j' h r cap τ)
     (hfit : FitsJ π p A T Y t j cl.1 cl.2) (hsav : SavedJ π p A T Y K j L)
     {g : ℕ} (hspace : g + 6*P*h + Book.calls p (r+1) ≤ 2^155)
-    (hpages : L.length + (r+1)*limit p ≤ 2^77) {pg : @Page p.params}
+    (hpages : L.length + (r+1)*limit p ≤ 2^87) {pg : @Page p.params}
     (hpg : letI := p.params; pg ∈ (j u).pages) (hmsg : letI := p.params; pg.msg = m)
     (hσ : letI := p.params; StateJ π p A T Y K t Reg (batchesJ j) L σ)
     (hg : GradedJ π p A T Y K (g + 3*limit p) σ) :
