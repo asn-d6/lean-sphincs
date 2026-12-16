@@ -857,72 +857,8 @@ constructor:
 /-! Quantum random permutation model (`Model/Quantum/RandomPermutationModel.lean`). -/
 
 /--
-info: @[reducible] def leanSphincs.Model.Quantum.KeccakRate : Type :=
-Fin 1088 → ZMod 2
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.KeccakRate
-
-/--
-info: @[reducible] def leanSphincs.Model.Quantum.KeccakCapacity : Type :=
-Fin 512 → ZMod 2
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.KeccakCapacity
-
-/--
-info: def leanSphincs.Model.Quantum.bitOf : Bool → ZMod 2 :=
-fun b => if b = true then 1 else 0
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.bitOf
-
-/--
-info: def leanSphincs.Model.Quantum.ofBits : {n : ℕ} → (Fin n → ZMod 2) → BitVec n :=
-fun {n} f => BitVec.cast ⋯ (BitVec.ofBoolListLE (List.ofFn fun i => decide (f i = 1)))
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.ofBits
-
-/--
-info: def leanSphincs.Model.Quantum.bitsEquiv : (n : ℕ) → BitVec n ≃ (Fin n → ZMod 2) :=
-fun n =>
-  { toFun := fun v i => leanSphincs.Model.Quantum.bitOf (v.getLsbD ↑i), invFun := leanSphincs.Model.Quantum.ofBits,
-    left_inv := ⋯, right_inv := ⋯ }
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.bitsEquiv
-
-/--
-info: def leanSphincs.Model.Quantum.laneEquiv : UInt64 ≃ (Fin 64 → ZMod 2) :=
-{ toFun := UInt64.toBitVec, invFun := UInt64.ofBitVec, left_inv := leanSphincs.Model.Quantum.laneEquiv._proof_1,
-      right_inv := leanSphincs.Model.Quantum.laneEquiv._proof_2 }.trans
-  (leanSphincs.Model.Quantum.bitsEquiv 64)
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.laneEquiv
-
-/--
-info: def leanSphincs.Model.Quantum.keccakStateEquiv : leanSphincs.Model.KeccakState ≃
-  leanSphincs.Model.Quantum.KeccakRate × leanSphincs.Model.Quantum.KeccakCapacity :=
-{
-  toFun := fun s =>
-    (fun j => leanSphincs.Model.Quantum.laneEquiv (s.toArray.getD (↑j / 64) 0) ⟨↑j % 64, ⋯⟩, fun j =>
-      leanSphincs.Model.Quantum.laneEquiv (s.toArray.getD (17 + ↑j / 64) 0) ⟨↑j % 64, ⋯⟩),
-  invFun := fun p =>
-    Vector.ofFn fun i =>
-      leanSphincs.Model.Quantum.laneEquiv.symm fun b =>
-        if h : ↑i < 17 then p.1 ⟨64 * ↑i + ↑b, ⋯⟩ else p.2 ⟨64 * (↑i - 17) + ↑b, ⋯⟩,
-  left_inv := ⋯, right_inv := ⋯ }
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.keccakStateEquiv
-
-/--
 info: @[reducible] def leanSphincs.Model.Quantum.Slot : Type :=
-Bool ×
-  (leanSphincs.Model.Quantum.KeccakRate × leanSphincs.Model.Quantum.KeccakCapacity) ×
-    leanSphincs.Model.Quantum.KeccakRate × leanSphincs.Model.Quantum.KeccakCapacity
+Bool × leanSphincs.Model.KeccakState × leanSphincs.Model.KeccakState
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.Slot
@@ -931,14 +867,13 @@ Bool ×
 info: def leanSphincs.Model.Quantum.permutationOracle : (width : ℕ) →
   Equiv.Perm leanSphincs.Model.KeccakState → Equiv.Perm (Fin width → leanSphincs.Model.Quantum.Slot) :=
 fun width σ =>
-  have π :=
-    leanSphincs.Model.Quantum.keccakStateEquiv.symm.trans (Equiv.trans σ leanSphincs.Model.Quantum.keccakStateEquiv);
-  have split :=
-    Equiv.boolProdEquivSum
-      ((leanSphincs.Model.Quantum.KeccakRate × leanSphincs.Model.Quantum.KeccakCapacity) ×
-        leanSphincs.Model.Quantum.KeccakRate × leanSphincs.Model.Quantum.KeccakCapacity);
-  have query := (split.trans ((Quantum.oracleEquiv ⇑π).sumCongr (Quantum.oracleEquiv ⇑π.symm))).trans split.symm;
-  Equiv.piCongrRight fun x => query
+  let query := fun x =>
+    match x with
+    | (inverse, x, y) =>
+      have answer := if inverse = true then (Equiv.symm σ) x else σ x;
+      (inverse, x, Vector.zipWith (fun x1 x2 => x1 ^^^ x2) y answer);
+  have twice := ⋯;
+  Equiv.piCongrRight fun x => Function.Involutive.toPerm query twice
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.permutationOracle

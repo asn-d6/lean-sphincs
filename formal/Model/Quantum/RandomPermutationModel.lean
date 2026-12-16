@@ -4,7 +4,6 @@ public import Model.SignatureScheme
 public import VCVio.Quantum.Oracle.ClassicalCalls
 public import VCVio.Quantum.Oracle.Model
 public import Mathlib.Data.Fintype.BigOperators
-public import Mathlib.Data.ZMod.Defs
 
 /-!
 # The random permutation model with quantum queries
@@ -20,8 +19,8 @@ same permutation classically and draw any needed coins uniformly.
 Beyond `Model/SignatureScheme.lean`, this module depends on:
 - **VCVio**: `QReg`, `QComp`, `QuantumComp₂`, `QuantumOracleSpec`, `QuantumRuntime`,
   `SubInstrument`, `SubState.basis`, `QuantumRuntime.evalDist₂`, `QComp.act`, `QComp.coinImpl`,
-  `QComp.pi`, `oracleEquiv`, `OracleComp`, and `simulateQ`.
-- **Mathlib**: `MeasureTheory.Measure`, `Equiv.Perm`, `ZMod 2`, and finite-type/equiv combinators.
+  `QComp.pi`, `OracleComp`, and `simulateQ`.
+- **Mathlib**: `MeasureTheory.Measure`, `Equiv.Perm`, and finite-type/equiv combinators.
 -/
 
 @[expose] public section
@@ -31,83 +30,25 @@ open scoped ENNReal
 
 namespace leanSphincs.Model.Quantum
 
-/-! ## The state as a register of bits, with addition modulo two -/
-
-/-- The first 17 lanes, used for absorbing input and squeezing output. -/
-abbrev KeccakRate := Fin 1088 → ZMod 2
-/-- The remaining eight lanes. -/
-abbrev KeccakCapacity := Fin 512 → ZMod 2
-
-/-- Encode a Boolean as a bit. -/
-def bitOf (b : Bool) : ZMod 2 := if b then 1 else 0
-/-- Pack the bits starting at the least significant bit. -/
-def ofBits {n : ℕ} (f : Fin n → ZMod 2) : BitVec n :=
-  (BitVec.ofBoolListLE (List.ofFn fun i ↦ decide (f i = 1))).cast List.length_ofFn
-
-/-- Bit vectors in coordinates where addition is XOR. -/
-def bitsEquiv (n : ℕ) : BitVec n ≃ (Fin n → ZMod 2) where
-  toFun v i := bitOf (v.getLsbD i)
-  invFun := ofBits
-  left_inv v := by
-    apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    have decode (b : Bool) : decide (bitOf b = 1) = b := by cases b <;> decide
-    simp only [ofBits, BitVec.getLsbD_cast, BitVec.getLsbD_ofBoolListLE,
-      List.getD_eq_getElem?_getD, List.getElem?_ofFn, dite_eq_left hi, Option.getD_some, decode]
-  right_inv f := by
-    funext i
-    have encode : ∀ z : ZMod 2, bitOf (decide (z = 1)) = z := by decide
-    simp only [ofBits, BitVec.getLsbD_cast, BitVec.getLsbD_ofBoolListLE,
-      List.getD_eq_getElem?_getD, List.getElem?_ofFn, dite_eq_left i.isLt, Option.getD_some, encode]
-
-/-- The 64 bits of a Keccak lane. -/
-def laneEquiv : UInt64 ≃ (Fin 64 → ZMod 2) :=
-  (⟨UInt64.toBitVec, UInt64.ofBitVec, fun _ ↦ rfl, fun _ ↦ rfl⟩ : UInt64 ≃ BitVec 64).trans
-    (bitsEquiv 64)
-
-/-- Split the state into rate and capacity, in lane order and least significant bit first. -/
-def keccakStateEquiv : KeccakState ≃ KeccakRate × KeccakCapacity where
-  toFun s := (fun j ↦ laneEquiv (s.toArray.getD (j / 64) 0) ⟨j % 64, by omega⟩,
-    fun j ↦ laneEquiv (s.toArray.getD (17 + j / 64) 0) ⟨j % 64, by omega⟩)
-  invFun p := Vector.ofFn fun i ↦ laneEquiv.symm fun b ↦
-    if h : i.val < 17 then p.1 ⟨64 * i + b, by omega⟩ else p.2 ⟨64 * (i - 17) + b, by omega⟩
-  left_inv s := by
-    ext i hi
-    have lane : s.toArray.getD i 0 = s[i] := by simp [hi]
-    simp only [Vector.getElem_ofFn]
-    rw [Equiv.symm_apply_eq, ← lane]
-    funext b
-    split_ifs
-    · simp only [show (64 * i + b) / 64 = i by omega, show (64 * i + b) % 64 = b by omega]
-    · simp only [show 17 + (64 * (i - 17) + b) / 64 = i by omega,
-        show (64 * (i - 17) + b) % 64 = b by omega]
-  right_inv p := by
-    have lane (f : Fin 25 → UInt64) (i : ℕ) (hi : i < 25) :
-        (Vector.ofFn f).toArray.getD i 0 = f ⟨i, hi⟩ := by simp [hi]
-    obtain ⟨x, z⟩ := p
-    refine Prod.ext (funext fun j ↦ ?_) (funext fun j ↦ ?_)
-    all_goals
-      simp only
-      rw [lane _ _ (by omega), Equiv.apply_symm_apply]
-      simp only
-      split_ifs
-    · exact congrArg x (Fin.ext (by simp only; omega))
-    · omega
-    · omega
-    · exact congrArg z (Fin.ext (by simp only; omega))
-
 /-! ## One coherent oracle for both directions -/
 
 /-- A slot holds the direction bit, the input and the register to XOR the answer into. -/
-abbrev Slot := Bool × (KeccakRate × KeccakCapacity) × (KeccakRate × KeccakCapacity)
+abbrev Slot := Bool × KeccakState × KeccakState
 
 /-- Apply `σ` for `false` and `σ⁻¹` for `true` without measuring either the direction or the input.
-The same permutation serves every slot, with no intervening computation. -/
+XOR the answer into the response register lane by lane. The same permutation serves every slot,
+with no intervening computation. -/
 def permutationOracle (width : ℕ) (σ : Equiv.Perm KeccakState) : Equiv.Perm (Fin width → Slot) :=
-  let π := keccakStateEquiv.symm.trans (σ.trans keccakStateEquiv)
-  let split := Equiv.boolProdEquivSum ((KeccakRate × KeccakCapacity) × (KeccakRate × KeccakCapacity))
-  let query := (split.trans (Equiv.sumCongr (oracleEquiv π) (oracleEquiv π.symm))).trans split.symm
-  Equiv.piCongrRight fun _ ↦ query
+  let query : Slot → Slot := fun (inverse, x, y) ↦
+    let answer := if inverse then σ.symm x else σ x
+    (inverse, x, y.zipWith (· ^^^ ·) answer)
+  have twice : Function.Involutive query := by
+    rintro ⟨inverse, x, y⟩
+    refine Prod.ext rfl (Prod.ext rfl ?_)
+    apply Vector.ext
+    intro i hi
+    simp [query, UInt64.xor_assoc]
+  Equiv.piCongrRight fun _ ↦ twice.toPerm query
 
 /-! ## Quantum and classical permutation oracles -/
 
