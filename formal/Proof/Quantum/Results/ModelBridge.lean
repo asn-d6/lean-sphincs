@@ -31,7 +31,7 @@ private theorem fixed_win (p : Spec.Profile) (w : Multi.PermWorld n) (s B q : �
     let h := Multi.permHonest p w
     let sk := fun u ↦ (deterministic w.1 ((Spec.scheme p).generateKeys (w.2 u))).2
     let x := Model.Quantum.runAdversary (Spec.scheme p) sk (a (fun u ↦ (h u).pk))
-    (Model.Quantum.permutationRuntime P w.1).evalDist₂ .instruments
+    (Model.Quantum.permutationImpl P w.1).evalDist₂ .instruments
         (x.map (judge h)) (SubState.basis ()) E =
       Multi.winWithin (Multi.choicePermutations P w) h q B s (translate a) := by
   let : MeasurableSpace Model.Quantum.GameResult := ⊤
@@ -50,13 +50,12 @@ private theorem fixed_win (p : Spec.Profile) (w : Multi.PermWorld n) (s B q : �
 private theorem event_eq (p : Spec.Profile) (s B q : ℕ)
     (a : Model.Quantum.Adversary n P PK Req Spec.Bytes) (E : Set Model.Quantum.GameResult)
     (hE : ∀ h (r : Run n), judge h r ∈ E ↔ Multi.winsWithin h q B s (pack r)) :
-    Model.Quantum.runWithRandomPermutation P (Model.Quantum.forgeryGame (Spec.scheme p) P a) E =
+    Model.Quantum.runWithRandomPermutation (Model.Quantum.forgeryGame (Spec.scheme p) P a) E =
       Multi.rpmChoiceWinWithin p q B s (translate a) := by
   rw [Multi.rpmChoiceWinWithin, Multi.sampledWinWithin_uniform, avg_prod]
   let : MeasurableSpace Model.Quantum.GameResult := ⊤
-  change avg (fun σ : Equiv.Perm Model.KeccakState ↦
-    (Model.Quantum.permutationRuntime P σ).evalDist₂ .instruments
-      (Model.Quantum.forgeryGame (Spec.scheme p) P a) (SubState.basis ()) E) = _
+  rw [Model.Quantum.runWithRandomPermutation,
+    sampledEvalDist₂_apply _ _ _ _ MeasurableSpace.measurableSet_top, ← Finset.mul_sum]
   refine avg_congr fun σ ↦ ?_
   rw [Model.Quantum.forgeryGame, QuantumComp₂.bind_eq]
   rw [seed_vector (n := n) (P := P) σ p
@@ -78,8 +77,7 @@ theorem advantage_le (p : Spec.Profile) (s q : ℕ)
   rw [Model.Quantum.advantage, ← event_eq p s q q a
     {r | r.won = true ∧ r.counts .direct ≤ q ∧ r.counts .sign ≤ q ∧ r.counts .signTarget ≤ s}
     (fun h ↦ test_iff h s q q)]
-  unfold Model.Quantum.runWithRandomPermutation
-  refine mul_le_mul' le_rfl (Finset.sum_le_sum fun _ _ ↦ measure_mono ?_)
+  refine measure_mono ?_
   rintro r ⟨hw, hq, hs⟩
   simp [Model.Quantum.QueryCounts.work] at hq
   exact ⟨hw, (Nat.le_add_right _ _).trans hq, (Nat.le_add_left _ _).trans hq, hs⟩

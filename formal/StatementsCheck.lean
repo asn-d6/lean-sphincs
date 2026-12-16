@@ -864,19 +864,11 @@ Bool × leanSphincs.Model.KeccakState × leanSphincs.Model.KeccakState
 #print leanSphincs.Model.Quantum.Slot
 
 /--
-info: def leanSphincs.Model.Quantum.permutationOracle : (width : ℕ) →
-  Equiv.Perm leanSphincs.Model.KeccakState → Equiv.Perm (Fin width → leanSphincs.Model.Quantum.Slot) :=
-fun width σ =>
-  let query := fun x =>
-    match x with
-    | (inverse, x, y) =>
-      have answer := if inverse = true then (Equiv.symm σ) x else σ x;
-      (inverse, x, Vector.zipWith (fun x1 x2 => x1 ^^^ x2) y answer);
-  have twice := ⋯;
-  Equiv.piCongrRight fun x => Function.Involutive.toPerm query twice
+info: @[reducible] def leanSphincs.Model.Quantum.permutationOracleSpec : ℕ → Quantum.QuantumOracleSpec :=
+fun width => Quantum.uSpec Unit fun x => Quantum.QReg.of (Fin width → leanSphincs.Model.Quantum.Slot)
 -/
 #guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.permutationOracle
+#print leanSphincs.Model.Quantum.permutationOracleSpec
 
 /--
 info: @[reducible] def leanSphincs.Model.Quantum.UnitRegister : Quantum.QReg :=
@@ -893,62 +885,34 @@ fun spec α => Quantum.QComp spec leanSphincs.Model.Quantum.UnitRegister leanSph
 #print leanSphincs.Model.Quantum.QuantumComp
 
 /--
-info: @[reducible] def leanSphincs.Model.Quantum.QuantumPermutationOracles : ℕ → Quantum.QuantumOracleSpec :=
-fun width =>
-  { Port := Unit, In := fun x => Quantum.QReg.of (Fin width → leanSphincs.Model.Quantum.Slot),
-    Out := fun x => Quantum.QReg.of (Fin width → leanSphincs.Model.Quantum.Slot), Result := fun x => Unit }
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.QuantumPermutationOracles
-
-/--
-info: @[reducible] def leanSphincs.Model.Quantum.classicalOracle : Type → Type → Quantum.QuantumOracleSpec :=
-fun Query Answer =>
-  { Port := Query, In := fun x => leanSphincs.Model.Quantum.UnitRegister,
-    Out := fun x => leanSphincs.Model.Quantum.UnitRegister, Result := fun x => Answer }
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.classicalOracle
-
-/--
 info: @[reducible] def leanSphincs.Model.Quantum.instAddQuantumOracleSpec_model : Add Quantum.QuantumOracleSpec :=
-{
-  add := fun left right =>
-    { Port := left.Port ⊕ right.Port, In := Sum.elim left.In right.In, Out := Sum.elim left.Out right.Out,
-      Result := Sum.elim left.Result right.Result } }
+{ add := Quantum.QuantumOracleSpec.sum }
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.instAddQuantumOracleSpec_model
 
 /--
-info: @[reducible] def leanSphincs.Model.Quantum.ClassicalPermutationOracle : Quantum.QuantumOracleSpec :=
-leanSphincs.Model.Quantum.classicalOracle (leanSphincs.Model.PermutationQuery leanSphincs.Model.KeccakState)
-  leanSphincs.Model.KeccakState
--/
-#guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.ClassicalPermutationOracle
-
-/--
-info: @[reducible] def leanSphincs.Model.Quantum.QuantumRandomPermutationOracles : ℕ → Quantum.QuantumOracleSpec :=
+info: @[reducible] def leanSphincs.Model.Quantum.RandomPermutationOracles : ℕ → Quantum.QuantumOracleSpec :=
 fun width =>
-  leanSphincs.Model.Quantum.QuantumPermutationOracles width + leanSphincs.Model.Quantum.ClassicalPermutationOracle
+  leanSphincs.Model.Quantum.permutationOracleSpec width +
+    Quantum.classicalReadSpec (leanSphincs.Model.PermutationQuery leanSphincs.Model.KeccakState) leanSphincs.Model.KeccakState
 -/
 #guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.QuantumRandomPermutationOracles
+#print leanSphincs.Model.Quantum.RandomPermutationOracles
 
 /--
-info: def leanSphincs.Model.Quantum.callClassical : {width : ℕ} →
+info: def leanSphincs.Model.Quantum.queryPermutation : {width : ℕ} →
   {B : Quantum.QReg} →
     leanSphincs.Model.PermutationQuery leanSphincs.Model.KeccakState →
-      Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) B B
+      Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) B B
         leanSphincs.Model.KeccakState :=
 fun {width} {B} q =>
-  (Quantum.QuantumComp₂.query (Sum.inr q) B (Equiv.punitProd B.carrier).symm).bind fun answer =>
+  Quantum.QuantumComp₂.queryBind (Sum.inr q) B (Equiv.punitProd B.carrier).symm fun answer =>
     Quantum.QuantumComp₂.bind (Quantum.QComp.act (Quantum.SubInstrument.relabel (Equiv.punitProd B.carrier))) fun x =>
       Quantum.QuantumComp₂.pure answer
 -/
 #guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.callClassical
+#print leanSphincs.Model.Quantum.queryPermutation
 
 /--
 info: def leanSphincs.Model.Quantum.runProb : {spec : Quantum.QuantumOracleSpec} →
@@ -963,43 +927,55 @@ info: def leanSphincs.Model.Quantum.runClassical : {width : ℕ} →
   {B : Quantum.QReg} →
     {α : Type} →
       OracleComp leanSphincs.Model.RandomPermutationOracles α →
-        Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) B B α :=
+        Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) B B α :=
 fun {width} {B} {α} algorithm =>
   simulateQ
-    (Quantum.QComp.coinImpl (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) B + fun q =>
-      leanSphincs.Model.Quantum.callClassical q)
+    ((Quantum.QComp.coinImpl (leanSphincs.Model.Quantum.RandomPermutationOracles width) B).add
+      leanSphincs.Model.Quantum.queryPermutation)
     algorithm
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.runClassical
 
 /--
-info: def leanSphincs.Model.Quantum.permutationRuntime : (width : ℕ) →
+info: def leanSphincs.Model.Quantum.permutationOracle : (width : ℕ) →
+  Equiv.Perm leanSphincs.Model.KeccakState → Equiv.Perm (Fin width → leanSphincs.Model.Quantum.Slot) :=
+fun width σ =>
+  let query := fun x =>
+    match x with
+    | (inverse, x, y) =>
+      have answer := if inverse = true then (Equiv.symm σ) x else σ x;
+      (inverse, x, Vector.zipWith (fun x1 x2 => x1 ^^^ x2) y answer);
+  have twice := ⋯;
+  Equiv.piCongrRight fun x => Function.Involutive.toPerm query twice
+-/
+#guard_msgs (whitespace := lax) in
+#print leanSphincs.Model.Quantum.permutationOracle
+
+/--
+info: def leanSphincs.Model.Quantum.permutationImpl : (width : ℕ) →
   Equiv.Perm leanSphincs.Model.KeccakState →
-    Quantum.QuantumRuntime (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) :=
+    Quantum.QuantumRuntime (leanSphincs.Model.Quantum.RandomPermutationOracles width) :=
 fun width σ =>
   { D := leanSphincs.Model.Quantum.UnitRegister, init := Quantum.SubState.basis (),
     step := fun x =>
       match x with
       | Sum.inl val => (Quantum.SubInstrument.relabel (leanSphincs.Model.Quantum.permutationOracle width σ)).frame Unit
-      | Sum.inr (leanSphincs.Model.PermutationQuery.forward x) => (Quantum.SubInstrument.pure (σ x)).frame Unit
+      | Sum.inr (leanSphincs.Model.PermutationQuery.forward x) => Quantum.SubInstrument.pure (σ x)
       | Sum.inr (leanSphincs.Model.PermutationQuery.inverse y) =>
-        (Quantum.SubInstrument.pure ((Equiv.symm σ) y)).frame Unit }
+        Quantum.SubInstrument.pure ((Equiv.symm σ) y) }
 -/
 #guard_msgs (whitespace := lax) in
-#print leanSphincs.Model.Quantum.permutationRuntime
+#print leanSphincs.Model.Quantum.permutationImpl
 
 /--
-info: def leanSphincs.Model.Quantum.runWithRandomPermutation : {α : Type} →
-  (width : ℕ) →
-    leanSphincs.Model.Quantum.QuantumComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) α →
-      Set α → ENNReal :=
-fun {α} width game E =>
-  (↑(Fintype.card (Equiv.Perm leanSphincs.Model.KeccakState)))⁻¹ *
-    ∑ σ,
-      ((leanSphincs.Model.Quantum.permutationRuntime width σ).evalDist₂ Quantum.LocalSig.Interp.instruments game
-          (Quantum.SubState.basis ()))
-        E
+info: def leanSphincs.Model.Quantum.runWithRandomPermutation : {width : ℕ} →
+  {α : Type} →
+    leanSphincs.Model.Quantum.QuantumComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) α →
+      MeasureTheory.Measure α :=
+fun {width} {α} game =>
+  Quantum.sampledEvalDist₂ (leanSphincs.Model.Quantum.permutationImpl width) Quantum.LocalSig.Interp.instruments game
+    (Quantum.SubState.basis ())
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.runWithRandomPermutation
@@ -1034,7 +1010,7 @@ fun counts countingMode => ∑ kind ∈ countingMode, counts kind
 
 /--
 info: @[reducible] def leanSphincs.Model.Quantum.SigningOracle : ℕ → Type → Type → Quantum.QuantumOracleSpec :=
-fun numUsers Message Signature => leanSphincs.Model.Quantum.classicalOracle (Fin numUsers × Message) (Option Signature)
+fun numUsers Message Signature => Quantum.classicalReadSpec (Fin numUsers × Message) (Option Signature)
 -/
 #guard_msgs (whitespace := lax) in
 #print leanSphincs.Model.Quantum.SigningOracle
@@ -1044,7 +1020,7 @@ info: @[reducible] def leanSphincs.Model.Quantum.Adversary : ℕ → ℕ → Typ
 fun numUsers width PublicKey Message Signature =>
   (Fin numUsers → PublicKey) →
     leanSphincs.Model.Quantum.QuantumComp
-      (leanSphincs.Model.Quantum.QuantumPermutationOracles width +
+      (leanSphincs.Model.Quantum.permutationOracleSpec width +
         leanSphincs.Model.Quantum.SigningOracle numUsers Message Signature)
       (Fin numUsers × Message × Signature)
 -/
@@ -1070,10 +1046,10 @@ info: def leanSphincs.Model.Quantum.runAdversary : {Seed PublicKey SecretKey Mes
     leanSphincs.Model.SignatureScheme Seed PublicKey SecretKey Message Signature →
       (Fin numUsers → SecretKey) →
         leanSphincs.Model.Quantum.QuantumComp
-            (leanSphincs.Model.Quantum.QuantumPermutationOracles width +
+            (leanSphincs.Model.Quantum.permutationOracleSpec width +
               leanSphincs.Model.Quantum.SigningOracle numUsers Message Signature)
             (Fin numUsers × Message × Signature) →
-          leanSphincs.Model.Quantum.QuantumComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width)
+          leanSphincs.Model.Quantum.QuantumComp (leanSphincs.Model.Quantum.RandomPermutationOracles width)
             ((Fin numUsers × Message × Signature) × List ((Fin numUsers × Message) × Option Signature) × ℕ) :=
 fun {Seed PublicKey SecretKey Message Signature} {numUsers width} scheme secretKeys program =>
   leanSphincs.Model.Quantum.runAdversary.go scheme secretKeys program [] 0
@@ -1088,19 +1064,19 @@ info: def leanSphincs.Model.Quantum.runAdversary.go : {Seed PublicKey SecretKey 
       (Fin numUsers → SecretKey) →
         {A : Quantum.QReg} →
           Quantum.QComp
-              (leanSphincs.Model.Quantum.QuantumPermutationOracles width +
+              (leanSphincs.Model.Quantum.permutationOracleSpec width +
                 leanSphincs.Model.Quantum.SigningOracle numUsers Message Signature)
               A leanSphincs.Model.Quantum.UnitRegister (Fin numUsers × Message × Signature) →
             List ((Fin numUsers × Message) × Option Signature) →
               ℕ →
-                Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) A
+                Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) A
                   leanSphincs.Model.Quantum.UnitRegister
                   ((Fin numUsers × Message × Signature) × List ((Fin numUsers × Message) × Option Signature) × ℕ) :=
 fun {Seed PublicKey SecretKey Message Signature} {numUsers width} scheme secretKeys {A} a a_1 a_2 =>
   IPFunctor.IFreeM.brecOn (motive := fun {A} a =>
     List ((Fin numUsers × Message) × Option Signature) →
       ℕ →
-        Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) A
+        Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) A
           leanSphincs.Model.Quantum.UnitRegister
           ((Fin numUsers × Message × Signature) × List ((Fin numUsers × Message) × Option Signature) × ℕ))
     a
@@ -1119,19 +1095,19 @@ info: @[reducible] def leanSphincs.Model.Quantum.runAdversary.go._f : {Seed Publ
         {A : Quantum.QReg} →
           (a :
               Quantum.QComp
-                (leanSphincs.Model.Quantum.QuantumPermutationOracles width +
+                (leanSphincs.Model.Quantum.permutationOracleSpec width +
                   leanSphincs.Model.Quantum.SigningOracle numUsers Message Signature)
                 A leanSphincs.Model.Quantum.UnitRegister (Fin numUsers × Message × Signature)) →
             IPFunctor.IFreeM.below (motive := fun {A} a =>
                 List ((Fin numUsers × Message) × Option Signature) →
                   ℕ →
-                    Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) A
+                    Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) A
                       leanSphincs.Model.Quantum.UnitRegister
                       ((Fin numUsers × Message × Signature) × List ((Fin numUsers × Message) × Option Signature) × ℕ))
                 a →
               List ((Fin numUsers × Message) × Option Signature) →
                 ℕ →
-                  Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) A
+                  Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) A
                     leanSphincs.Model.Quantum.UnitRegister
                     ((Fin numUsers × Message × Signature) × List ((Fin numUsers × Message) × Option Signature) × ℕ) :=
 fun {Seed PublicKey SecretKey Message Signature} {numUsers width} scheme secretKeys {A} a f a_1 a_2 =>
@@ -1139,7 +1115,7 @@ fun {Seed PublicKey SecretKey Message Signature} {numUsers width} scheme secretK
       (x : Quantum.QReg) →
         (x_1 :
             Quantum.QComp
-              (leanSphincs.Model.Quantum.QuantumPermutationOracles width +
+              (leanSphincs.Model.Quantum.permutationOracleSpec width +
                 leanSphincs.Model.Quantum.SigningOracle numUsers Message Signature)
               x leanSphincs.Model.Quantum.UnitRegister (Fin numUsers × Message × Signature)) →
           List ((Fin numUsers × Message) × Option Signature) →
@@ -1147,11 +1123,11 @@ fun {Seed PublicKey SecretKey Message Signature} {numUsers width} scheme secretK
               IPFunctor.IFreeM.below (motive := fun {A} a =>
                   List ((Fin numUsers × Message) × Option Signature) →
                     ℕ →
-                      Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) A
+                      Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) A
                         leanSphincs.Model.Quantum.UnitRegister
                         ((Fin numUsers × Message × Signature) × List ((Fin numUsers × Message) × Option Signature) × ℕ))
                   x_1 →
-                Quantum.QComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width) x
+                Quantum.QComp (leanSphincs.Model.Quantum.RandomPermutationOracles width) x
                   leanSphincs.Model.Quantum.UnitRegister
                   ((Fin numUsers × Message × Signature) × List ((Fin numUsers × Message) × Option Signature) × ℕ))
       A, a, a_1, a_2 with
@@ -1180,7 +1156,7 @@ info: def leanSphincs.Model.Quantum.forgeryGame : {Seed PublicKey SecretKey Mess
         leanSphincs.Model.SignatureScheme Seed PublicKey SecretKey Message Signature →
           (width : ℕ) →
             leanSphincs.Model.Quantum.Adversary numUsers width PublicKey Message Signature →
-              leanSphincs.Model.Quantum.QuantumComp (leanSphincs.Model.Quantum.QuantumRandomPermutationOracles width)
+              leanSphincs.Model.Quantum.QuantumComp (leanSphincs.Model.Quantum.RandomPermutationOracles width)
                 leanSphincs.Model.Quantum.GameResult :=
 fun {Seed PublicKey SecretKey Message Signature} [DecidableEq Message] [DecidableEq Signature] {numUsers} scheme width
     adversary =>
@@ -1223,8 +1199,7 @@ info: def leanSphincs.Model.Quantum.advantage : {Seed PublicKey SecretKey Messag
                 ℕ → leanSphincs.Model.Quantum.Adversary numUsers width PublicKey Message Signature → ENNReal :=
 fun {Seed PublicKey SecretKey Message Signature} [DecidableEq Message] [DecidableEq Signature] {numUsers} scheme width
     maxSignings countingMode q adversary =>
-  leanSphincs.Model.Quantum.runWithRandomPermutation width
-    (leanSphincs.Model.Quantum.forgeryGame scheme width adversary)
+  (leanSphincs.Model.Quantum.runWithRandomPermutation (leanSphincs.Model.Quantum.forgeryGame scheme width adversary))
     {r |
       r.won = true ∧
         r.counts.work countingMode ≤ q ∧ r.counts leanSphincs.Model.Quantum.QueryKind.signTarget ≤ maxSignings}

@@ -1,6 +1,7 @@
 module
 
 public import Model.Quantum.RandomPermutationModel
+public import Model.SignatureScheme
 
 /-!
 # Strong unforgeability (SUF-CMA) against a quantum adversary
@@ -23,9 +24,9 @@ adversary the probability that it wins with work at most `q` in that mode and wi
 
 ## External dependencies
 
-Beyond `Model/Quantum/RandomPermutationModel.lean`, this module depends on:
-- **VCVio**: `QuantumOracleSpec`, `QReg`, `QComp`, `QComp.act`, `QComp.pi`, `SubInstrument.relabel`.
-- **Mathlib**: `ENNReal`, `Finset`, `Finset.sum`.
+- **VCVio** provides `QuantumOracleSpec`, `classicalReadSpec`, `QReg`, `QComp`, `QComp.act`,
+  `QComp.pi` and `SubInstrument.relabel`.
+- **Mathlib** provides `ENNReal`, `Finset` and `Finset.sum`.
 -/
 
 @[expose] public section
@@ -58,14 +59,14 @@ variable {Seed PublicKey SecretKey Message Signature : Type}
 /-- The signing oracle of the game: a user and a message, answered classically by a signature
 under the key of that user, or by `none` if the signer gives up. -/
 abbrev SigningOracle (numUsers : ℕ) (Message Signature : Type) : QuantumOracleSpec.{0, 0} :=
-  classicalOracle (Fin numUsers × Message) (Option Signature)
+  classicalReadSpec (Fin numUsers × Message) (Option Signature)
 
 /-- An adversary against `numUsers` users: from their public keys, a quantum computation that
 queries `π` and `π⁻¹` (`width` slots in parallel per round, choosing forward or inverse coherently)
 and the classical signing oracle, and returns a user, a message, and a signature. -/
 abbrev Adversary (numUsers width : ℕ) (PublicKey Message Signature : Type) :=
   (Fin numUsers → PublicKey) →
-    QuantumComp (QuantumPermutationOracles width + SigningOracle numUsers Message Signature)
+    QuantumComp (permutationOracleSpec width + SigningOracle numUsers Message Signature)
       (Fin numUsers × Message × Signature)
 
 /-- What a run of the game returns. -/
@@ -83,18 +84,18 @@ noncomputable def runAdversary {numUsers width : ℕ}
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
     (secretKeys : Fin numUsers → SecretKey)
     (program : QuantumComp
-      (QuantumPermutationOracles width + SigningOracle numUsers Message Signature)
+      (permutationOracleSpec width + SigningOracle numUsers Message Signature)
       (Fin numUsers × Message × Signature)) :
-    QuantumComp (QuantumRandomPermutationOracles width)
+    QuantumComp (RandomPermutationOracles width)
       ((Fin numUsers × Message × Signature) ×
         List ((Fin numUsers × Message) × Option Signature) × ℕ) :=
   go program [] 0
 where
   go : {A : QReg} →
-      QComp (QuantumPermutationOracles width + SigningOracle numUsers Message Signature)
+      QComp (permutationOracleSpec width + SigningOracle numUsers Message Signature)
         A UnitRegister (Fin numUsers × Message × Signature) →
       List ((Fin numUsers × Message) × Option Signature) → ℕ →
-      QComp (QuantumRandomPermutationOracles width) A UnitRegister
+      QComp (RandomPermutationOracles width) A UnitRegister
         ((Fin numUsers × Message × Signature) ×
           List ((Fin numUsers × Message) × Option Signature) × ℕ)
     | _, .pure forgery, log, calls => .pure (forgery, log, calls)
@@ -114,7 +115,7 @@ forgery. -/
 noncomputable def forgeryGame [DecidableEq Message] [DecidableEq Signature] {numUsers : ℕ}
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
     (width : ℕ) (adversary : Adversary numUsers width PublicKey Message Signature) :
-    QuantumComp (QuantumRandomPermutationOracles width) GameResult := do
+    QuantumComp (RandomPermutationOracles width) GameResult := do
   -- Sample an independent seed and generate the key pair for each user.
   let keys ← QComp.pi fun _ : Fin numUsers ↦ do
     let seed ← runProb scheme.sampleSeed
@@ -145,7 +146,7 @@ noncomputable def advantage [DecidableEq Message] [DecidableEq Signature] {numUs
     (scheme : SignatureScheme Seed PublicKey SecretKey Message Signature)
     (width maxSignings : ℕ) (countingMode : Finset QueryKind) (q : ℕ)
     (adversary : Adversary numUsers width PublicKey Message Signature) : ℝ≥0∞ :=
-  runWithRandomPermutation width (forgeryGame scheme width adversary)
+  runWithRandomPermutation (forgeryGame scheme width adversary)
     {r | r.won = true ∧ r.counts.work countingMode ≤ q ∧
       r.counts .signTarget ≤ maxSignings}
 

@@ -37,7 +37,7 @@ private theorem keccakStateEquiv_xor (x y : Model.KeccakState) :
 
 /-- Use the sponge proof's bit coordinates for both registers in each slot. -/
 def layerEquiv (P : ℕ) :
-    (Model.Quantum.QuantumPermutationOracles P).In () ≃ Parallel.reg P Parallel.RpmC (fun _ ↦ ()) :=
+    (Model.Quantum.permutationOracleSpec P).In () ≃ Parallel.reg P Parallel.RpmC (fun _ ↦ ()) :=
   Equiv.piCongrRight fun _ ↦
     (Equiv.refl Bool).prodCongr (keccakStateEquiv.prodCongr keccakStateEquiv)
 
@@ -88,7 +88,7 @@ private theorem direct_step {A E C D : QReg} (e : A ≃ C × E) (f : C ≃ D)
 /-- Keep each local operation and signing call. Encode the query as part of the input
 layout and decode the reply with a local operation. -/
 noncomputable def translateProgram {B : QReg} {α : Type} :
-    {A : QReg} → QComp (Model.Quantum.QuantumPermutationOracles P +
+    {A : QReg} → QComp (Model.Quantum.permutationOracleSpec P +
       Model.Quantum.SigningOracle n Req Spec.Bytes) A B α →
       QComp (Multi.spec n P Parallel.RpmC) A B α
   | _, .pure x => .pure x
@@ -110,7 +110,7 @@ private noncomputable def proofRuntime (P : ℕ) (w : Multi.PermWorld n) (h : Mu
   Multi.runtimeOf (Multi.choicePermutations P w) (fun u ↦ (h u).sign)
 
 private abbrev Program (n P : ℕ) (A : QReg) :=
-  QComp (Model.Quantum.QuantumPermutationOracles P + Model.Quantum.SigningOracle n Req Spec.Bytes)
+  QComp (Model.Quantum.permutationOracleSpec P + Model.Quantum.SigningOracle n Req Spec.Bytes)
     A UnitRegister (Multi.Forgery n)
 
 private noncomputable def record {A : QReg} (x : Program n P A) (log : RawLog n) (calls : ℕ) :
@@ -129,7 +129,7 @@ private theorem bind_reply {A E : QReg} {α : Type} (e : A ≃ U × E) (answer :
 variable (p : Spec.Profile) (w : Multi.PermWorld n) (h : Multi.Honest n)
   (sk : Fin n → Spec.SecretKey)
   (hs : ∀ (A : QReg) (u : Fin n) (m : Req),
-    (Model.Quantum.permutationRuntime P w.1).run₂ .instruments
+    (Model.Quantum.permutationImpl P w.1).run₂ .instruments
       (Model.Quantum.runClassical (B := A) ((Spec.scheme p).sign (sk u) m)) =
         SubInstrument.pure ((h u).sign m))
 
@@ -137,7 +137,7 @@ include hs in
 /-- The public game computes the signer on the held register, then restores the caller's
 layout. Together these implement exactly one signing port, even on an entangled input. -/
 private theorem translate_record {A : QReg} (x : Program n P A) (log : RawLog n) (calls : ℕ) :
-    (Model.Quantum.permutationRuntime P w.1).run₂ .instruments
+    (Model.Quantum.permutationImpl P w.1).run₂ .instruments
         ((Model.Quantum.runAdversary.go (Spec.scheme p) sk x log calls).map pack) =
       (proofRuntime P w h).run₂ .instruments (record x log calls) := by
   induction x using IFreeM.inductionOn generalizing log calls with
@@ -145,7 +145,7 @@ private theorem translate_record {A : QReg} (x : Program n P A) (log : RawLog n)
     rcases l with ⟨rfl, f⟩
     rfl
   | liftBind A c k ih =>
-    let R := Model.Quantum.permutationRuntime P w.1
+    let R := Model.Quantum.permutationImpl P w.1
     let T := proofRuntime P w h
     let next (b : _) (l : RawLog n) (d : ℕ) :=
       (Model.Quantum.runAdversary.go (Spec.scheme p) sk (k b) l d).map pack
@@ -191,7 +191,7 @@ include hs in
 theorem run_eq (a : Model.Quantum.Adversary n P PK Req Spec.Bytes)
     (E : Set (Multi.GameResult n)) :
     letI : MeasurableSpace (Run n) := ⊤
-    (Model.Quantum.permutationRuntime P w.1).evalDist₂ .instruments
+    (Model.Quantum.permutationImpl P w.1).evalDist₂ .instruments
         (Model.Quantum.runAdversary (Spec.scheme p) sk (a (fun u ↦ (h u).pk)))
         (SubState.basis ()) (pack ⁻¹' E) =
       Multi.countLawOf (Multi.choicePermutations P w) h (translate a) E := by
